@@ -69,19 +69,16 @@ async function render(){
       show(`<p><a class="mu" href="#home">→ رجوع للمواد</a></p><h2>${s[1]} ${s[2]}</h2>`+(list.map(l=>`<a class="card" href="#l/${l.id}"><b>${esc(l.title)}</b><p class="mu">${date(l.created_at)}</p></a>`).join('')||'<p class="mu">بعد ماكو محاضرات بهاي المادة.</p>'));
     }else if(page==='l'){
       const l=await get(db.from('lectures').select('*').eq('id',arg).single());
-      let file='<p class="mu">ماكو ملف لهاي المحاضرة.</p>';
-      if(l.file_path){
+      const links=(path,name,label)=>{
+        if(!path)return '';
         const f=db.storage.from('files');
-        const view=f.getPublicUrl(l.file_path).data.publicUrl;
-        const down=f.getPublicUrl(l.file_path,{download:l.title+'.pdf'}).data.publicUrl;
-        file=`<div class="row"><a class="btn main" href="${esc(down)}">⬇️ تنزيل PDF</a><a class="btn" href="${esc(view)}" target="_blank" rel="noopener">👁️ فتح</a></div>`;
-      }
+        const view=f.getPublicUrl(path).data.publicUrl;
+        const down=f.getPublicUrl(path,{download:name+'.pdf'}).data.publicUrl;
+        return `<p class="mu">${label}</p><div class="row"><a class="btn main" href="${esc(down)}">⬇️ تنزيل PDF</a><a class="btn" href="${esc(view)}" target="_blank" rel="noopener">👁️ فتح</a></div>`;
+      };
+      const file=(links(l.file_path,l.title,'📄 الملف الأصلي')+links(l.summary_path,l.title+' - ملخص','📝 ملخص المادة مترجم'))||'<p class="mu">ماكو ملف لهاي المحاضرة.</p>';
       if(!show(`<p><a class="mu" href="#s/${esc(l.subject)}">→ رجوع</a></p><h2>${esc(l.title)}</h2>${file}
-        <div class="row"><button class="on" data-t="summary">ملخص المادة مترجم</button><button data-t="translation">الترجمة</button></div>
-        <div class="card text" id="box"></div>`))return;
-      const fill=k=>$('box').textContent=l[k]||'بعد ما انضاف.';
-      fill('summary');
-      app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{app.querySelectorAll('[data-t]').forEach(c=>c.className='');b.className='on';fill(b.dataset.t)});
+        ${l.summary?`<div class="card text">${esc(l.summary)}</div>`:''}`))return;
     }else if(page==='admin'){
       const {data:{session}}=await db.auth.getSession();
       if(mine!==turn)return;
@@ -110,9 +107,9 @@ async function admin(show){
   <form class="card" id="lf"><h2 id="lh">محاضرة جديدة</h2>
     <select id="ls">${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select>
     <input id="lt" placeholder="عنوان المحاضرة" required>
-    <p class="mu">ملف PDF (أقل من 50 ميگا)</p><input id="lp" type="file" accept="application/pdf">
-    <textarea id="lm" placeholder="ملخص المادة مترجم"></textarea>
-    <textarea id="lr" placeholder="الترجمة"></textarea>
+    <p class="mu">الملف الأصلي PDF (أقل من 50 ميگا)</p><input id="lp" type="file" accept="application/pdf">
+    <p class="mu">ملخص المادة مترجم PDF</p><input id="lpt" type="file" accept="application/pdf">
+    <textarea id="lm" placeholder="ملاحظة أو ملخص كتابة (اختياري)"></textarea>
     <button class="main">حفظ المحاضرة</button></form>
   <form class="card" id="af"><h2 id="ah">تبليغ جديد</h2>
     <input id="at" placeholder="العنوان" required><textarea id="ab" placeholder="نص التبليغ أو القرار"></textarea>
@@ -126,17 +123,20 @@ async function admin(show){
     try{await work();alert('تم الحفظ ✅');render()}catch(err){alert('ما انحفظ: '+err.message);b.disabled=false}
   };
   submit($('lf'),async()=>{
-    const row={subject:$('ls').value,title:$('lt').value.trim(),summary:$('lm').value,translation:$('lr').value};
-    const file=$('lp').files[0];
-    if(file){
-      if(file.size>50*1024*1024)throw new Error('الملف أكبر من 50 ميگا');
-      row.file_path=`${row.subject}/${Date.now()}.pdf`;
-      await get(db.storage.from('files').upload(row.file_path,file,{contentType:'application/pdf'}));
-    }
-    const q=editL?db.from('lectures').update(row).eq('id',editL.id):db.from('lectures').insert(row);
-    const {error}=await q;
-    if(error){if(row.file_path)await db.storage.from('files').remove([row.file_path]);throw error}
-    if(file&&editL?.file_path)await db.storage.from('files').remove([editL.file_path]);
+    const row={subject:$('ls').value,title:$('lt').value.trim(),summary:$('lm').value};
+    const picks=[['file_path',$('lp').files[0],''],['summary_path',$('lpt').files[0],'-sum']].filter(x=>x[1]);
+    if(picks.some(x=>x[1].size>50*1024*1024))throw new Error('الملف أكبر من 50 ميگا');
+    const f=db.storage.from('files'),added=[],replaced=[];
+    try{
+      for(const [col,file,tail] of picks){
+        const path=`${row.subject}/${Date.now()}${tail}.pdf`;
+        await get(f.upload(path,file,{contentType:'application/pdf'}));
+        added.push(path);row[col]=path;
+        if(editL?.[col])replaced.push(editL[col]);
+      }
+      await get(editL?db.from('lectures').update(row).eq('id',editL.id):db.from('lectures').insert(row));
+    }catch(err){if(added.length)await f.remove(added);throw err}
+    if(replaced.length)await f.remove(replaced);
   });
   submit($('af'),async()=>{
     const row={title:$('at').value.trim(),body:$('ab').value,pinned:$('apin').checked};
@@ -148,14 +148,15 @@ async function admin(show){
     try{
       await get(db.from(t).delete().eq('id',b.dataset.id));
       const old=t==='lectures'&&lec.find(x=>x.id==b.dataset.id);
-      if(old&&old.file_path)await get(db.storage.from('files').remove([old.file_path]));
+      const paths=old?[old.file_path,old.summary_path].filter(Boolean):[];
+      if(paths.length)await get(db.storage.from('files').remove(paths));
     }catch(e){alert('ما انحذف: '+e.message)}
     render();
   });
   app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
     if(b.dataset.edit==='lectures'){
       editL=lec.find(x=>x.id==b.dataset.id);
-      $('lh').textContent='تعديل محاضرة';$('ls').value=editL.subject;$('lt').value=editL.title;$('lm').value=editL.summary||'';$('lr').value=editL.translation||'';
+      $('lh').textContent='تعديل محاضرة';$('ls').value=editL.subject;$('lt').value=editL.title;$('lm').value=editL.summary||'';
       $('lf').scrollIntoView();
     }else{
       editA=ann.find(x=>x.id==b.dataset.id);
