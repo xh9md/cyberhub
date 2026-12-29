@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سايبر هَب</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0f1c;--card:#121a2d;--line:#22304f;--tx:#e8eefc;--mu:#93a2c3;--ac:#2ee6a8;--ac2:#4aa8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at 80% 0,#14284a 0,var(--bg) 45%) fixed,var(--bg);color:var(--tx);font-family:Tajawal,system-ui,sans-serif;line-height:1.7;padding-bottom:40px}
+header,nav,main{max-width:720px;margin:auto;padding:0 16px}
+header{padding-top:20px}
+a{color:inherit;text-decoration:none}
+.brand{font-size:28px;font-weight:800}.brand span{color:var(--ac)}
+.mu{color:var(--mu);font-size:14px}
+nav{display:flex;gap:8px;margin:14px auto 18px}
+nav a{border:1px solid var(--line);border-radius:99px;padding:6px 18px}
+nav a.on{background:var(--ac);color:#04140e;border-color:var(--ac);font-weight:800}
+h2{font-size:20px;margin:6px 0 12px}
+.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.pin{border-color:var(--ac2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .card{margin:0}.ico{font-size:30px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+button,.btn{display:inline-block;font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:8px 16px;cursor:pointer}
+button.on,.btn.main,button.main{background:var(--ac);color:#04140e;border-color:var(--ac);font-weight:800}
+button:disabled{opacity:.5}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 14px;margin-bottom:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx)}
+textarea{min-height:130px}
+input[type=checkbox]{width:auto;margin-left:8px}
+footer{text-align:center;margin-top:30px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#home">🛡️ سايبر <span>هَب</span></a>
+  <p class="mu">قسم هندسة الأمن السيبراني · كل محاضراتك بمكان واحد</p>
+</header>
+<nav><a href="#home" id="n-home">المواد</a><a href="#news" id="n-news">التبليغات</a></nav>
+<main id="app"></main>
+<footer><a class="mu" href="#admin">دخول المشرف</a></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = supabase.createClient('https://dyfjggylufwtuqbwkzpk.supabase.co','sb_publishable_lxTdPtD8x490NWK2SXaIYw_vy7eSlEg');
+const S=[["math","📐","الرياضيات"],["en","🔤","اللغة الإنكليزية"],["prog","💻","البرمجة المهيكلة"],["cyber","🔐","أساسيات الأمن السيبراني"],["circ","⚡","الدوائر الكهربائية"],["comp","🖥️","مهارات الحاسوب"]];
+const app=document.getElementById('app');
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=d=>new Date(d).toLocaleDateString('ar-IQ');
+let turn=0;
+async function get(query){const {data,error}=await query;if(error)throw error;return data}
+
+async function render(){
+  const mine=++turn;
+  const [page,arg]=location.hash.slice(1).split('/');
+  $('n-home').className=page==='news'||page==='admin'?'':'on';
+  $('n-news').className=page==='news'?'on':'';
+  const show=html=>{if(mine!==turn)return false;app.innerHTML=html;return true};
+  show('<p class="mu">جاري التحميل...</p>');
+  try{
+    if(page==='news'){
+      const list=await get(db.from('announcements').select('*').order('pinned',{ascending:false}).order('created_at',{ascending:false}));
+      show('<h2>التبليغات والقرارات</h2>'+(list.map(a=>`<div class="card ${a.pinned?'pin':''}"><b>${a.pinned?'📌 ':''}${esc(a.title)}</b><p class="text">${esc(a.body)}</p><p class="mu">${date(a.created_at)}</p></div>`).join('')||'<p class="mu">ماكو تبليغات حالياً.</p>'));
+    }else if(page==='s'){
+      const s=S.find(x=>x[0]===arg);if(!s){location.hash='home';return}
+      const list=await get(db.from('lectures').select('id,title,created_at').eq('subject',arg).order('id'));
+      show(`<p><a class="mu" href="#home">→ رجوع للمواد</a></p><h2>${s[1]} ${s[2]}</h2>`+(list.map(l=>`<a class="card" href="#l/${l.id}"><b>${esc(l.title)}</b><p class="mu">${date(l.created_at)}</p></a>`).join('')||'<p class="mu">بعد ماكو محاضرات بهاي المادة.</p>'));
+    }else if(page==='l'){
+      const l=await get(db.from('lectures').select('*').eq('id',arg).single());
+      let file='<p class="mu">ماكو ملف لهاي المحاضرة.</p>';
+      if(l.file_path){
+        const f=db.storage.from('files');
+        const view=f.getPublicUrl(l.file_path).data.publicUrl;
+        const down=f.getPublicUrl(l.file_path,{download:l.title+'.pdf'}).data.publicUrl;
+        file=`<div class="row"><a class="btn main" href="${esc(down)}">⬇️ تنزيل PDF</a><a class="btn" href="${esc(view)}" target="_blank" rel="noopener">👁️ فتح</a></div>`;
+      }
+      if(!show(`<p><a class="mu" href="#s/${esc(l.subject)}">→ رجوع</a></p><h2>${esc(l.title)}</h2>${file}
+        <div class="row"><button class="on" data-t="summary">ملخص المادة مترجم</button><button data-t="translation">الترجمة</button></div>
+        <div class="card text" id="box"></div>`))return;
+      const fill=k=>$('box').textContent=l[k]||'بعد ما انضاف.';
+      fill('summary');
+      app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{app.querySelectorAll('[data-t]').forEach(c=>c.className='');b.className='on';fill(b.dataset.t)});
+    }else if(page==='admin'){
+      const {data:{session}}=await db.auth.getSession();
+      if(mine!==turn)return;
+      session?await admin(show):login(show);
+    }else{
+      show(`<input id="q" placeholder="ابحث عن مادة..." aria-label="ابحث عن مادة"><div class="grid">${S.map(x=>`<a class="card" href="#s/${x[0]}"><div class="ico">${x[1]}</div><b>${x[2]}</b></a>`).join('')}</div>`);
+      $('q').oninput=e=>app.querySelectorAll('.grid a').forEach(a=>a.style.display=a.textContent.includes(e.target.value.trim())?'':'none');
+    }
+  }catch(e){console.error(e);show('<div class="card">صار خطأ بالتحميل. تأكد من النت وحدّث الصفحة.<p class="mu" dir="ltr">'+esc(e.message)+'</p></div>')}
+}
+
+function login(show){
+  show(`<h2>دخول المشرف</h2><form id="f"><input id="em" type="email" placeholder="الإيميل" autocomplete="username" required><input id="pw" type="password" placeholder="الباسورد" autocomplete="current-password" required><button class="main">دخول</button></form>`);
+  $('f').onsubmit=async e=>{
+    e.preventDefault();
+    const {error}=await db.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+    error?alert('الإيميل أو الباسورد غلط\n'+error.message):render();
+  };
+}
+
+async function admin(show){
+  const lec=await get(db.from('lectures').select('*').order('id',{ascending:false}));
+  const ann=await get(db.from('announcements').select('*').order('id',{ascending:false}));
+  const item=(t,x,label)=>`<div class="card"><b>${esc(x.title)}</b><p class="mu">${label}</p><div class="row"><button data-edit="${t}" data-id="${x.id}">تعديل</button><button data-del="${t}" data-id="${x.id}">حذف</button></div></div>`;
+  if(!show(`<div class="row"><button id="out">تسجيل خروج</button></div>
+  <form class="card" id="lf"><h2 id="lh">محاضرة جديدة</h2>
+    <select id="ls">${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select>
+    <input id="lt" placeholder="عنوان المحاضرة" required>
+    <p class="mu">ملف PDF (أقل من 50 ميگا)</p><input id="lp" type="file" accept="application/pdf">
+    <textarea id="lm" placeholder="ملخص المادة مترجم"></textarea>
+    <textarea id="lr" placeholder="الترجمة"></textarea>
+    <button class="main">حفظ المحاضرة</button></form>
+  <form class="card" id="af"><h2 id="ah">تبليغ جديد</h2>
+    <input id="at" placeholder="العنوان" required><textarea id="ab" placeholder="نص التبليغ أو القرار"></textarea>
+    <label><input id="apin" type="checkbox">تثبيت بالأعلى</label><div class="row"><button class="main">نشر</button></div></form>
+  <h2>المحاضرات</h2>${lec.map(x=>item('lectures',x,esc(S.find(s=>s[0]===x.subject)?.[2]))).join('')}
+  <h2>التبليغات</h2>${ann.map(x=>item('announcements',x,date(x.created_at))).join('')}`))return;
+  let editL=null,editA=null;
+  $('out').onclick=async()=>{await db.auth.signOut();render()};
+  const submit=(form,work)=>form.onsubmit=async e=>{
+    e.preventDefault();const b=form.querySelector('button');b.disabled=true;
+    try{await work();alert('تم الحفظ ✅');render()}catch(err){alert('ما انحفظ: '+err.message);b.disabled=false}
+  };
+  submit($('lf'),async()=>{
+    const row={subject:$('ls').value,title:$('lt').value.trim(),summary:$('lm').value,translation:$('lr').value};
+    const file=$('lp').files[0];
+    if(file){
+      if(file.size>50*1024*1024)throw new Error('الملف أكبر من 50 ميگا');
+      row.file_path=`${row.subject}/${Date.now()}.pdf`;
+      await get(db.storage.from('files').upload(row.file_path,file,{contentType:'application/pdf'}));
+    }
+    const q=editL?db.from('lectures').update(row).eq('id',editL.id):db.from('lectures').insert(row);
+    const {error}=await q;
+    if(error){if(row.file_path)await db.storage.from('files').remove([row.file_path]);throw error}
+    if(file&&editL?.file_path)await db.storage.from('files').remove([editL.file_path]);
+  });
+  submit($('af'),async()=>{
+    const row={title:$('at').value.trim(),body:$('ab').value,pinned:$('apin').checked};
+    await get(editA?db.from('announcements').update(row).eq('id',editA.id):db.from('announcements').insert(row));
+  });
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('متأكد تريد تحذفه؟'))return;
+    const t=b.dataset.del;
+    try{
+      await get(db.from(t).delete().eq('id',b.dataset.id));
+      const old=t==='lectures'&&lec.find(x=>x.id==b.dataset.id);
+      if(old&&old.file_path)await get(db.storage.from('files').remove([old.file_path]));
+    }catch(e){alert('ما انحذف: '+e.message)}
+    render();
+  });
+  app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.edit==='lectures'){
+      editL=lec.find(x=>x.id==b.dataset.id);
+      $('lh').textContent='تعديل محاضرة';$('ls').value=editL.subject;$('lt').value=editL.title;$('lm').value=editL.summary||'';$('lr').value=editL.translation||'';
+      $('lf').scrollIntoView();
+    }else{
+      editA=ann.find(x=>x.id==b.dataset.id);
+      $('ah').textContent='تعديل تبليغ';$('at').value=editA.title;$('ab').value=editA.body||'';$('apin').checked=editA.pinned;
+      $('af').scrollIntoView();
+    }
+  });
+}
+addEventListener('hashchange',()=>{scrollTo(0,0);render()});
+render();
+</script>
+</body>
+</html>
