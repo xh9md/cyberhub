@@ -50,6 +50,8 @@ footer{text-align:center;margin-top:22px}
 .enter>*{animation:in .4s ease both}
 .enter>*:nth-child(2){animation-delay:.05s}.enter>*:nth-child(3){animation-delay:.1s}.enter>*:nth-child(4){animation-delay:.15s}.enter>*:nth-child(5){animation-delay:.2s}.enter>*:nth-child(n+6){animation-delay:.25s}
 @keyframes in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var(--tx);background:var(--bg)}dialog::backdrop{background:#000a}
+.pin{border-color:var(--ac)}
 #viewer{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column}
 #vbar{display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
 #vbar b{flex:1;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -65,14 +67,13 @@ footer{text-align:center;margin-top:22px}
   <div><a class="brand" href="#home">🛡️ سايبر <span>هَب</span></a><p class="mu">قسم هندسة الأمن السيبراني</p></div>
   <button id="mode" aria-label="تبديل الوضع الفاتح والداكن">🌓</button>
 </header>
-<nav><div class="bar"><a href="#home" id="n-home">المواد</a><a href="#fav" id="n-fav">المفضلة</a></div></nav>
+<nav><div class="bar"><a href="#home" id="n-home">المواد</a><a href="#fav" id="n-fav">المفضلة</a><a href="#code" id="n-code">الكود</a><a href="#ai" id="n-ai">AI ✨</a></div></nav>
 <main id="app"></main>
 <footer>
   <div id="credit" class="card">
     <p><b>برمجة وتطوير: أحمد علي</b> 💻</p>
     <a class="btn" style="margin-top:6px" href="https://t.me/xxh9md" target="_blank" rel="noopener">✈️ تلكرام <bdi dir="ltr">@xxh9md</bdi></a>
   </div>
-  <a class="mu" href="#admin">دخول المشرف</a>
 </footer>
 <div id="viewer" hidden>
   <div id="vbar"><button id="vclose">✕</button><b id="vtitle"></b><button id="vout" aria-label="تصغير">−</button><button id="vin" aria-label="تكبير">+</button><a class="btn" id="vdown">⬇️</a></div>
@@ -80,7 +81,8 @@ footer{text-align:center;margin-top:22px}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const db = supabase.createClient('https://dyfjggylufwtuqbwkzpk.supabase.co','sb_publishable_lxTdPtD8x490NWK2SXaIYw_vy7eSlEg');
+const URL_='https://dyfjggylufwtuqbwkzpk.supabase.co',KEY='sb_publishable_lxTdPtD8x490NWK2SXaIYw_vy7eSlEg';
+const db=supabase.createClient(URL_,KEY);
 const S=[["math","📐","الرياضيات"],["en","🔤","اللغة الإنكليزية"],["prog","💻","البرمجة المهيكلة"],["cyber","🔐","أساسيات الأمن السيبراني"],["circ","⚡","الدوائر الكهربائية"],["comp","🖥️","مهارات الحاسوب"]];
 const app=document.getElementById('app');
 const C={math:['#3a3358','#a9a0e0'],en:['#4a3040','#dba0b8'],prog:['#23423f','#85c9bc'],cyber:['#243b54','#90bce0'],circ:['#4a3d26','#dcc084'],comp:['#2f4230','#a3cc98']};
@@ -108,7 +110,8 @@ app.addEventListener('click',e=>{
   fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('fav',fav);
   b.textContent=fav.includes(id)?'★':'☆';
 });
-const all=()=>get(db.from('lectures').select('id,subject,title,created_at').order('id',{ascending:false}));
+const all=()=>get(db.from('lectures').select('id,subject,title,created_at,position,published').order('id',{ascending:false}));
+const live=async()=>(await all()).filter(l=>l.published);
 
 async function render(){
   const [page,arg,kind]=location.hash.slice(1).split('/');
@@ -116,8 +119,8 @@ async function render(){
   closeViewer();
   const mine=++turn;
   const home=!page||page==='home';
-  $('n-home').className=page==='fav'||page==='admin'?'':'on';
-  $('n-fav').className=page==='fav'?'on':'';
+  const nav=['fav','code','ai'].includes(page)?page:page==='admin'?'':'home';
+  for(const n of ['home','fav','code','ai'])$('n-'+n).className=nav===n?'on':'';
   $('credit').hidden=!home;
   if(page!=='l')theme(page==='s'?arg:'');
   app.classList.remove('enter');
@@ -127,20 +130,22 @@ async function render(){
   try{
     if(page==='s'){
       const s=S.find(x=>x[0]===arg);if(!s){location.hash='home';return}
-      const list=(await all()).filter(l=>l.subject===arg).reverse();
+      const list=(await live()).filter(l=>l.subject===arg).sort((a,b)=>a.position-b.position||a.id-b.id);
       done(`<p><a class="mu" href="#home">→ رجوع للمواد</a></p><h2>${s[1]} ${s[2]}</h2>`+(list.map(row).join('')||'<p class="mu">بعد ماكو محاضرات بهاي المادة.</p>'));
     }else if(page==='fav'){
-      const list=(await all()).filter(l=>fav.includes(l.id));
+      const list=(await live()).filter(l=>fav.includes(l.id));
       done('<h2>المفضلة</h2>'+(list.map(row).join('')||'<p class="mu">اضغط ☆ يم أي محاضرة حتى تنحفظ هنا.</p>'));
     }else if(page==='l'){
       const l=await get(db.from('lectures').select('*').eq('id',+arg).single());
       if(mine!==turn)return;
       theme(l.subject);
       recent=[l.id,...recent.filter(x=>x!==l.id)].slice(0,3);save('recent',recent);
+      if(!load('seen-'+l.id,false)){save('seen-'+l.id,true);db.rpc('add_view',{lid:l.id}).then(()=>{},()=>{})}
       const file=(path,k,label)=>path?`<a class="card item" href="#v/${l.id}/${k}"><span class="ico">${k==='f'?'📄':'📝'}</span><b>${label}</b></a>`:'';
       done(`<p><a class="mu" href="#s/${esc(l.subject)}">→ رجوع</a></p><h2>${esc(l.title)}</h2>
         ${(file(l.file_path,'f','الملف الأصلي')+file(l.summary_path,'s','ملخص المادة مترجم'))||'<p class="mu">ماكو ملف لهاي المحاضرة.</p>'}
         ${l.summary?`<div class="card text">${esc(l.summary)}</div>`:''}
+        <a class="btn main" href="#ai/${l.id}">✨ اسأل عن هالمحاضرة</a>
         <div class="row"><button id="read"></button><button data-fav="${l.id}">${fav.includes(l.id)?'★':'☆'}</button><button id="share">🔗 مشاركة</button></div>`);
       const label=()=>$('read').textContent=read.includes(l.id)?'✅ قرأتها':'علّمها مقروءة';
       label();
@@ -149,16 +154,24 @@ async function render(){
         const data={title:l.title,url:location.href};
         try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.url);alert('انتسخ الرابط')}}catch{}
       };
+    }else if(page==='code'){
+      codePage(done);
+    }else if(page==='ai'){
+      const list=await live();
+      if(mine!==turn)return;
+      aiPage(done,list,+arg||0);
     }else if(page==='admin'){
       const {data:{session}}=await db.auth.getSession();
       if(mine!==turn)return;
       session?await admin(show):login(show);
     }else{
-      const list=await all();
+      const list=await live();
+      const exams=(await db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3)).data||[];
+      const soon=exams.map(x=>{const h=(new Date(x.at)-Date.now())/36e5;return `<div class="card item pin"><span class="ico">⏳</span><a><b>${esc(x.title)}</b><span class="mu">${h<24?'باقي '+Math.ceil(h)+' ساعة':'باقي '+Math.ceil(h/24)+' يوم'}</span></a></div>`}).join('');
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main"><div class="grid">${tiles}</div>
+      if(!done(`<input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
       $('q').oninput=e=>{
@@ -245,57 +258,265 @@ function login(show){
   };
 }
 
-async function admin(show){
-  const lec=await get(db.from('lectures').select('*').order('id',{ascending:false}));
-  const item=(t,x,label)=>`<div class="card"><b>${esc(x.title)}</b><p class="mu">${label}</p><div class="row"><button data-edit="${t}" data-id="${x.id}">تعديل</button><button data-del="${t}" data-id="${x.id}">حذف</button></div></div>`;
-  if(!show(`<div class="row"><button id="out">تسجيل خروج</button></div>
-  <form class="card" id="lf"><h2 id="lh">محاضرة جديدة</h2>
-    <select id="ls">${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select>
-    <input id="lt" placeholder="عنوان المحاضرة" required>
-    <p class="mu">الملف الأصلي PDF (أقل من 50 ميگا)</p><input id="lp" type="file" accept="application/pdf">
-    <p class="mu">ملخص المادة مترجم PDF</p><input id="lpt" type="file" accept="application/pdf">
-    <textarea id="lm" placeholder="ملاحظة أو ملخص كتابة (اختياري)"></textarea>
-    <button class="main">حفظ المحاضرة</button></form>
-  <h2>المحاضرات</h2>${lec.map(x=>item('lectures',x,esc(S.find(s=>s[0]===x.subject)?.[2]))).join('')}`))return;
-  let editL=null;
-  $('out').onclick=async()=>{await db.auth.signOut();render()};
-  const submit=(form,work)=>form.onsubmit=async e=>{
-    e.preventDefault();const b=form.querySelector('button');b.disabled=true;
-    try{await work();alert('تم الحفظ ✅');render()}catch(err){alert('ما انحفظ: '+err.message);b.disabled=false}
-  };
-  submit($('lf'),async()=>{
-    const row={subject:$('ls').value,title:$('lt').value.trim(),summary:$('lm').value};
-    const picks=[['file_path',$('lp').files[0],''],['summary_path',$('lpt').files[0],'-sum']].filter(x=>x[1]);
-    if(picks.some(x=>x[1].size>50*1024*1024))throw new Error('الملف أكبر من 50 ميگا');
-    const f=db.storage.from('files'),added=[],replaced=[];
-    try{
-      for(const [col,file,tail] of picks){
-        const path=`${row.subject}/${Date.now()}${tail}.pdf`;
-        await get(f.upload(path,file,{contentType:'application/pdf'}));
-        added.push(path);row[col]=path;
-        if(editL?.[col])replaced.push(editL[col]);
-      }
-      await get(editL?db.from('lectures').update(row).eq('id',editL.id):db.from('lectures').insert(row));
-    }catch(err){if(added.length)await f.remove(added);throw err}
-    if(replaced.length)await f.remove(replaced);
-  });
-  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-    if(!confirm('متأكد تريد تحذفه؟'))return;
-    const t=b.dataset.del;
-    try{
-      await get(db.from(t).delete().eq('id',b.dataset.id));
-      const old=t==='lectures'&&lec.find(x=>x.id==b.dataset.id);
-      const paths=old?[old.file_path,old.summary_path].filter(Boolean):[];
-      if(paths.length)await get(db.storage.from('files').remove(paths));
-    }catch(e){alert('ما انحذف: '+e.message)}
-    render();
-  });
-  app.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{
-    editL=lec.find(x=>x.id==b.dataset.id);
-    $('lh').textContent='تعديل محاضرة';$('ls').value=editL.subject;$('lt').value=editL.title;$('lm').value=editL.summary||'';
-    $('lf').scrollIntoView();
+// XHR instead of supabase-js, because it reports upload progress
+async function sendFile(path,file,onProgress){
+  const {data:{session}}=await db.auth.getSession();
+  await new Promise((ok,no)=>{
+    const x=new XMLHttpRequest();
+    x.open('POST',`${URL_}/storage/v1/object/files/${path}`);
+    x.setRequestHeader('Authorization','Bearer '+session.access_token);
+    x.setRequestHeader('apikey',KEY);
+    x.setRequestHeader('Content-Type','application/pdf');
+    x.upload.onprogress=e=>e.lengthComputable&&onProgress(e.loaded/e.total);
+    x.onload=()=>x.status<300?ok():no(new Error('فشل الرفع ('+x.status+')'));
+    x.onerror=()=>no(new Error('انقطع النت أثناء الرفع'));
+    x.send(file);
   });
 }
+const newPath=(subject,tail='')=>`${subject}/${Date.now()}-${Math.random().toString(36).slice(2,8)}${tail}.pdf`;
+const removeFiles=async paths=>{const p=paths.filter(Boolean);if(p.length)await get(db.storage.from('files').remove(p))};
+const tooBig=files=>{if(files.some(f=>f&&f.size>50*1024*1024))throw new Error('أكو ملف أكبر من 50 ميگا')};
+const options=sel=>S.map(x=>`<option value="${x[0]}" ${x[0]===sel?'selected':''}>${x[2]}</option>`).join('');
+let tab='up',filter='',query='';
+
+async function admin(show){
+  const lec=await get(db.from('lectures').select('*').order('position').order('id'));
+  const tabs=[['up','رفع'],['list','المحاضرات'],['exam','الامتحانات'],['info','معلومات']];
+  if(!show(`<div class="row">${tabs.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'main':''}">${t[1]}</button>`).join('')}<button id="out">خروج</button></div><div id="panel"></div>`))return;
+  app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+  $('out').onclick=async()=>{await db.auth.signOut();render()};
+  const panel=$('panel');
+  if(tab==='up')uploadTab(panel);
+  else if(tab==='list')listTab(panel,lec);
+  else if(tab==='exam')await examTab(panel);
+  else await infoTab(panel,lec);
+}
+
+function uploadTab(panel){
+  panel.innerHTML=`<form class="card" id="lf"><h2>رفع محاضرات</h2>
+    <select id="ls">${options(filter)}</select>
+    <p class="mu">الملف الأصلي PDF (تگدر تختار أكثر من ملف)</p><input id="lp" type="file" accept="application/pdf" multiple>
+    <input id="lt" placeholder="عنوان المحاضرة">
+    <div id="one"><p class="mu">ملخص المادة مترجم PDF</p><input id="lpt" type="file" accept="application/pdf">
+    <textarea id="lm" placeholder="ملاحظة (اختياري)"></textarea></div>
+    <label><input id="ld" type="checkbox" style="width:auto;margin-left:6px">مسودة (ما يشوفها الطلاب)</label>
+    <div class="prog" style="height:8px;margin:10px 0" hidden id="bar"><i style="width:0"></i></div><p class="mu" id="st"></p>
+    <button class="main">حفظ</button></form>`;
+  $('lp').onchange=()=>{
+    const many=$('lp').files.length>1;
+    $('lt').hidden=$('one').hidden=many;
+    $('st').textContent=many?`${$('lp').files.length} ملفات. عنوان كل محاضرة ياخذ اسم ملفها.`:'';
+  };
+  $('lf').onsubmit=async e=>{
+    e.preventDefault();
+    const b=e.target.querySelector('button'),files=[...$('lp').files],many=files.length>1;
+    const sum=many?null:$('lpt').files[0],subject=$('ls').value;
+    let saved=0;b.disabled=true;
+    try{
+      if(!many&&!$('lt').value.trim())throw new Error('اكتب عنوان المحاضرة');
+      tooBig([...files,sum]);$('bar').hidden=false;
+      const jobs=many?files:[files[0]];
+      for(const [n,file] of jobs.entries()){
+        const row={subject,title:many?file.name.replace(/\.pdf$/i,''):$('lt').value.trim(),summary:many?'':$('lm').value,published:!$('ld').checked,position:Math.floor(Date.now()/1000)+n};
+        const added=[];
+        try{
+          for(const [col,f,tail] of [['file_path',file,''],['summary_path',sum,'-sum']]){
+            if(!f)continue;
+            const path=newPath(subject,tail);
+            await sendFile(path,f,p=>{$('bar').firstElementChild.style.width=p*100+'%';$('st').textContent=`محاضرة ${n+1} من ${jobs.length}: ${Math.round(p*100)}%`});
+            added.push(path);row[col]=path;
+          }
+          await get(db.from('lectures').insert(row));saved++;
+        }catch(err){await removeFiles(added);throw err}
+      }
+      alert('تم الحفظ ✅');render();
+    }catch(err){alert('ما انحفظ: '+err.message+(saved?`\n(انحفظت ${saved} قبل الخطأ، لا ترفعها مرة ثانية)`:''));b.disabled=false}
+  };
+}
+
+function listTab(panel,lec){
+  panel.innerHTML=`<select id="fs"><option value="">كل المواد</option>${options(filter)}</select><input id="fq" type="search" placeholder="بحث بالعنوان..." value="${esc(query)}"><p class="mu">أزرار ▲▼ تشتغل من تختار مادة وحدة.</p><div id="rows"></div>`;
+  const draw=()=>{
+    const list=lec.filter(l=>(!filter||l.subject===filter)&&l.title.toLowerCase().includes(query.toLowerCase()));
+    $('rows').innerHTML=list.map(l=>`<div class="card"><b>${l.published?'':'📝 مسودة · '}${esc(l.title)}</b><p class="mu">${esc(S.find(s=>s[0]===l.subject)?.[2])} · 👁️ ${l.views}</p><div class="row" data-id="${l.id}">
+      <button data-a="edit">تعديل</button><button data-a="pub">${l.published?'إخفاء':'نشر'}</button>${filter&&!query?'<button data-a="up">▲</button><button data-a="down">▼</button>':''}<button data-a="del">حذف</button></div></div>`).join('')||'<p class="mu">ماكو محاضرات.</p>';
+  };
+  draw();
+  $('fs').onchange=e=>{filter=e.target.value;draw()};
+  $('fq').oninput=e=>{query=e.target.value;draw()};
+  $('rows').onclick=async e=>{
+    const b=e.target.closest('[data-a]');if(!b)return;
+    const l=lec.find(x=>x.id==b.parentElement.dataset.id),a=b.dataset.a;
+    if(a==='edit')return editBox(l);
+    b.disabled=true;
+    try{
+      if(a==='pub')await get(db.from('lectures').update({published:!l.published}).eq('id',l.id));
+      else if(a==='del'){
+        if(!confirm(`تحذف «${l.title}» نهائياً ويه ملفاتها؟`)){b.disabled=false;return}
+        await get(db.from('lectures').delete().eq('id',l.id));
+        await removeFiles([l.file_path,l.summary_path]);
+      }else{
+        const own=lec.filter(x=>x.subject===l.subject),i=own.indexOf(l),j=i+(a==='up'?-1:1);
+        if(!own[j]){b.disabled=false;return}
+        [own[i],own[j]]=[own[j],own[i]];
+        for(const [n,x] of own.entries())await get(db.from('lectures').update({position:n+1}).eq('id',x.id));
+      }
+    }catch(err){alert('ما تم: '+err.message)}
+    render();
+  };
+}
+
+function editBox(l){
+  const d=document.createElement('dialog');d.className='card';
+  const part=(col,id,label)=>`<p class="mu">${label}${l[col]?' (موجود)':' (ماكو)'}</p><input id="${id}" type="file" accept="application/pdf">${l[col]?`<label class="mu"><input id="${id}x" type="checkbox" style="width:auto;margin-left:6px">احذف هذا الملف</label>`:''}`;
+  d.innerHTML=`<form><h2>تعديل محاضرة</h2><select id="es">${options(l.subject)}</select><input id="et" value="${esc(l.title)}" required><textarea id="em">${esc(l.summary)}</textarea>
+    ${part('file_path','ef','الملف الأصلي')}${part('summary_path','eg','ملخص المادة مترجم')}
+    <p class="mu" id="es2"></p><div class="row"><button class="main" id="ok">حفظ</button><button type="button" id="no">إلغاء</button></div></form>`;
+  app.append(d);d.showModal();
+  $('no').onclick=()=>d.remove();
+  d.querySelector('form').onsubmit=async e=>{
+    e.preventDefault();$('ok').disabled=true;
+    const row={subject:$('es').value,title:$('et').value.trim(),summary:$('em').value},added=[],old=[];
+    try{
+      tooBig([$('ef').files[0],$('eg').files[0]]);
+      for(const [col,id,tail] of [['file_path','ef',''],['summary_path','eg','-sum']]){
+        const f=$(id).files[0];
+        if(f){const path=newPath(row.subject,tail);await sendFile(path,f,p=>$('es2').textContent='رفع '+Math.round(p*100)+'%');added.push(path);row[col]=path;old.push(l[col])}
+        else if($(id+'x')?.checked){row[col]=null;old.push(l[col])}
+      }
+      await get(db.from('lectures').update(row).eq('id',l.id));
+    }catch(err){await removeFiles(added);alert('ما انحفظ: '+err.message);$('ok').disabled=false;return}
+    try{await removeFiles(old)}catch(err){console.error(err)}
+    d.remove();render();
+  };
+}
+
+async function examTab(panel){
+  const list=await get(db.from('exams').select('*').order('at'));
+  panel.innerHTML=`<form class="card" id="xf"><h2>موعد امتحان</h2><input id="xt" placeholder="مثلاً: امتحان الرياضيات" required><input id="xd" type="datetime-local" required><button class="main">إضافة</button></form>`+
+    list.map(x=>`<div class="card item"><a><b>${esc(x.title)}</b><span class="mu">${new Date(x.at).toLocaleString('ar-IQ')}</span></a><button data-x="${x.id}">حذف</button></div>`).join('');
+  $('xf').onsubmit=async e=>{
+    e.preventDefault();
+    try{await get(db.from('exams').insert({title:$('xt').value.trim(),at:new Date($('xd').value).toISOString()}));render()}catch(err){alert('ما انحفظ: '+err.message)}
+  };
+  panel.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('تحذف الموعد؟'))return;
+    try{await get(db.from('exams').delete().eq('id',b.dataset.x));render()}catch(err){alert(err.message)}
+  });
+}
+
+async function infoTab(panel,lec){
+  const used=+(await get(db.rpc('storage_used')))/1048576;
+  const top=[...lec].sort((a,b)=>b.views-a.views).slice(0,10);
+  panel.innerHTML=`<div class="card"><b>المساحة</b><div class="prog" style="height:8px;margin:8px 0"><i style="width:${Math.min(used/1024*100,100)}%"></i></div><p class="mu">مستخدم ${used.toFixed(1)} من 1024 ميگا · عدد المحاضرات ${lec.length}</p></div>
+    <h3>أكثر المحاضرات فتحاً</h3>${top.map(l=>`<div class="card item"><a><b>${esc(l.title)}</b></a><span class="mu">👁️ ${l.views}</span></div>`).join('')}`;
+}
+
+// ---------- code runner ----------
+const PY='https://cdn.jsdelivr.net/pyodide/v0.28.0/full/';
+const SAMPLE={cpp:'#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Hello, CyberHub!";\n    return 0;\n}',py:'print("Hello, CyberHub!")'};
+let lang=load('lang','cpp'),worker=null,running=null,asked=null;
+function startPython(){
+  const src=`importScripts('${PY}pyodide.js');let py;
+  onmessage=async e=>{let out='';const dec=new TextDecoder();
+    try{
+      py=py||await loadPyodide({indexURL:'${PY}'});
+      const lines=e.data.stdin?e.data.stdin.split('\\n'):[];let i=0;
+      const write=b=>{if(out.length<20000)out+=dec.decode(b,{stream:true});return b.length};
+      py.setStdout({write});py.setStderr({write});py.setStdin({stdin:()=>i<lines.length?lines[i++]:undefined});
+      const g=py.toPy({__name__:'__main__'});
+      try{await py.runPythonAsync(e.data.code,{globals:g});py.runPython('import sys;sys.stdout.flush()')}finally{g.destroy()}
+      postMessage({ok:true,out});
+    }catch(err){postMessage({ok:false,out:out+'\\n'+err.message})}
+  };`;
+  return new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+}
+function runPython(code,stdin){
+  return new Promise(done=>{
+    worker=worker||startPython();
+    const end=r=>{clearTimeout(timer);running=null;done(r)};
+    const kill=out=>{worker.terminate();worker=null;end({ok:false,out})};
+    const timer=setTimeout(()=>kill('توقف: الكود أخذ وقت طويل (يمكن حلقة ما تنتهي).'),60000);
+    running=()=>kill('توقف.');
+    worker.onmessage=e=>end(e.data);
+    worker.onerror=()=>kill('ما گدرت أحمل Python. تأكد من النت.');
+    worker.postMessage({code,stdin});
+  });
+}
+async function runCpp(code,stdin){
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),45000);
+  running=()=>stop.abort();
+  try{
+    const res=await fetch('https://wandbox.org/api/compile.json',{method:'POST',body:JSON.stringify({compiler:'gcc-head',options:'warning',code,stdin}),signal:stop.signal});
+    if(!res.ok)throw new Error(res.status);
+    const r=await res.json();
+    return {ok:r.status==='0'&&!r.signal,out:[r.compiler_error,r.program_output,r.program_error,r.signal].filter(Boolean).join('\n')};
+  }catch{return {ok:false,out:'ما گدرت أوصل لخدمة C++ أو توقف التشغيل. جرب بعد شوي.'}}
+  finally{clearTimeout(timer);running=null}
+}
+function codePage(done){
+  if(!done(`<div class="row"><button data-l="cpp" dir="ltr">C++</button><button data-l="py">Python</button></div>
+    <textarea id="code" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" style="min-height:220px;font-family:ui-monospace,monospace;font-size:16px"></textarea>
+    <textarea id="stdin" dir="ltr" autocapitalize="off" autocorrect="off" placeholder="المدخلات (cin / input): كل قيمة بسطر" style="min-height:60px"></textarea>
+    <div class="row"><button class="main" id="run">▶️ تشغيل</button><button id="stop" hidden>⏹️ إيقاف</button><button id="why" hidden>✨ اشرحلي الخطأ</button></div>
+    <pre class="card text" dir="ltr" id="out" style="min-height:70px;font-size:13px"></pre>`))return;
+  const box=$('code'),out=$('out');
+  const pick=l=>{lang=l;save('lang',l);box.value=load('code-'+l,SAMPLE[l]);out.textContent='';$('why').hidden=true;
+    app.querySelectorAll('[data-l]').forEach(b=>b.className=b.dataset.l===l?'main':'')};
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{running?.();pick(b.dataset.l)});
+  // iPhone keyboards type curly quotes, which neither compiler accepts
+  box.oninput=()=>{const at=box.selectionStart,v=box.value.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");if(v!==box.value){box.value=v;box.setSelectionRange(at,at)}save('code-'+lang,v)};
+  $('stop').onclick=()=>running?.();
+  $('run').onclick=async()=>{
+    const code=box.value,used=lang;
+    $('run').disabled=true;$('stop').hidden=false;$('why').hidden=true;
+    out.textContent=used==='py'?'جاري التشغيل... (أول مرة تحميل Python ياخذ وقت)':'جاري الترجمة والتشغيل...';
+    const r=await (used==='py'?runPython:runCpp)(code,$('stdin').value);
+    if(!out.isConnected)return;
+    $('run').disabled=false;$('stop').hidden=true;
+    if(used!==lang)return;
+    out.textContent=r.out||'(ماكو إخراج)';
+    $('why').hidden=r.ok;
+    $('why').onclick=()=>{asked=`اشرحلي الخطأ بهذا الكود (${used==='py'?'Python':'C++'}) وشلون أصلحه:\n${code.slice(0,2500)}\n\nالخطأ:\n${r.out.slice(0,1200)}`;location.hash='ai'};
+  };
+  pick(lang);
+}
+
+// ---------- AI ----------
+let chat=[],chatFor=0;
+const me=load('me',null)||Math.random().toString(36).slice(2,12);save('me',me);
+function aiPage(done,list,id){
+  if(id&&id!==chatFor){chat=[];chatFor=id}
+  if(!done(`<h2>✨ المساعد الذكي</h2>
+    <select id="al"><option value="0">بدون محاضرة (سؤال عن المواد)</option>${list.map(l=>`<option value="${l.id}" ${l.id===chatFor?'selected':''}>${esc(S.find(s=>s[0]===l.subject)?.[2])} - ${esc(l.title)}</option>`).join('')}</select>
+    <div class="row"><button data-p="لخصلي هاي المحاضرة بنقاط واضحة.">📝 لخصلي</button><button data-p="اختبرني: اسألني 5 أسئلة من هاي المحاضرة وحدة وحدة، وصحح جوابي.">🎯 اختبرني</button><button id="new">محادثة جديدة</button></div>
+    <div id="msgs"></div><form id="af"><textarea id="aq" placeholder="اكتب سؤالك..." style="min-height:64px"></textarea><button class="main" id="send">إرسال</button></form>
+    <p class="mu">الإجابات من Gemini وممكن تغلط. لا تكتب معلومات شخصية.</p>`))return;
+  const box=$('msgs'),send=$('send');
+  const draw=extra=>box.innerHTML=chat.map(m=>`<div class="card text" dir="auto" style="${m.role==='user'?'border-color:var(--ac)':''}">${esc(m.text)}</div>`).join('')+(extra?`<div class="card mu">${esc(extra)}</div>`:'');
+  draw();
+  const ask=async text=>{
+    if(!text||send.disabled)return;
+    send.disabled=true;chat.push({role:'user',text:text.slice(0,4000)});const mineChat=chat;draw('جاري التفكير...');
+    try{
+      const res=await fetch(URL_+'/functions/v1/ai',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({lecture:chatFor,client:me,messages:chat.slice(-9)})});
+      const r=await res.json().catch(()=>({}));
+      if(!res.ok||!r.text)throw new Error(r.error||'المساعد بعده ما متفعل أو صار خطأ.');
+      mineChat.push({role:'model',text:r.text});
+      if(box.isConnected&&mineChat===chat){draw();$('aq').value=''}
+    }catch(e){
+      mineChat.pop();
+      if(box.isConnected&&mineChat===chat){draw(e instanceof TypeError?'المساعد بعده ما متفعل أو النت مقطوع.':e.message);$('aq').value=text}
+    }
+    send.disabled=false;
+  };
+  $('af').onsubmit=e=>{e.preventDefault();ask($('aq').value.trim())};
+  app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>chatFor?ask(b.dataset.p):alert('اختار محاضرة أول'));
+  $('new').onclick=()=>{chat=[];draw()};
+  $('al').onchange=e=>{chatFor=+e.target.value;chat=[];draw()};
+  if(asked){chatFor=0;chat=[];$('al').value='0';draw();const q=asked;asked=null;ask(q)}
+}
+
 addEventListener('hashchange',e=>{
   const was=new URL(e.oldURL).hash,now=location.hash;
   opened=now.startsWith('#v/')&&was.startsWith('#l/');
