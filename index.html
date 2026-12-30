@@ -488,13 +488,21 @@ const me=load('me',null)||Math.random().toString(36).slice(2,12);save('me',me);
 function aiPage(done,list,id){
   if(id&&id!==chatFor){chat=[];chatFor=id}
   if(!done(`<h2>✨ المساعد الذكي</h2>
-    <select id="al"><option value="0">بدون محاضرة (سؤال عن المواد)</option>${list.map(l=>`<option value="${l.id}" ${l.id===chatFor?'selected':''}>${esc(S.find(s=>s[0]===l.subject)?.[2])} - ${esc(l.title)}</option>`).join('')}</select>
+    <p class="mu">المادة</p><select id="as"><option value="">اختار المادة</option>${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select>
+    <p class="mu">المحاضرة</p><select id="al"></select>
     <div class="row"><button data-p="لخصلي هاي المحاضرة بنقاط واضحة.">📝 لخصلي</button><button data-p="اختبرني: اسألني 5 أسئلة من هاي المحاضرة وحدة وحدة، وصحح جوابي.">🎯 اختبرني</button><button id="new">محادثة جديدة</button></div>
     <div id="msgs"></div><form id="af"><textarea id="aq" placeholder="اكتب سؤالك..." style="min-height:64px"></textarea><button class="main" id="send">إرسال</button></form>
     <p class="mu">الإجابات من Gemini وممكن تغلط. لا تكتب معلومات شخصية.</p>`))return;
   const box=$('msgs'),send=$('send');
   const draw=extra=>box.innerHTML=chat.map(m=>`<div class="card text" dir="auto" style="${m.role==='user'?'border-color:var(--ac)':''}">${esc(m.text)}</div>`).join('')+(extra?`<div class="card mu">${esc(extra)}</div>`:'');
   draw();
+  const fill=()=>{
+    const subject=$('as').value,own=list.filter(l=>l.subject===subject).sort((a,b)=>a.position-b.position||a.id-b.id);
+    $('al').innerHTML=`<option value="0">${!subject?'اختار المادة أول':own.length?'اختار المحاضرة':'ماكو محاضرات بعد'}</option>`+own.map(l=>`<option value="${l.id}" ${l.id===chatFor?'selected':''}>${esc(l.title)}</option>`).join('');
+    $('al').disabled=!own.length;
+  };
+  $('as').value=list.find(l=>l.id===chatFor)?.subject||'';fill();
+  $('as').onchange=()=>{chatFor=0;chat=[];draw();fill()};
   const ask=async text=>{
     if(!text||send.disabled)return;
     send.disabled=true;chat.push({role:'user',text:text.slice(0,4000)});const mineChat=chat;draw('جاري التفكير...');
@@ -514,7 +522,7 @@ function aiPage(done,list,id){
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>chatFor?ask(b.dataset.p):alert('اختار محاضرة أول'));
   $('new').onclick=()=>{chat=[];draw()};
   $('al').onchange=e=>{chatFor=+e.target.value;chat=[];draw()};
-  if(asked){chatFor=0;chat=[];$('al').value='0';draw();const q=asked;asked=null;ask(q)}
+  if(asked){chatFor=0;chat=[];$('as').value='';fill();draw();const q=asked;asked=null;ask(q)}
 }
 
 addEventListener('hashchange',e=>{
