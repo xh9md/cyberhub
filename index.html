@@ -65,11 +65,11 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 #vmsg{text-align:center;padding:20px;direction:rtl;color:var(--mu)}
 .offline-box{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--glass)}.offline-box .prog{height:7px;margin:8px 0}.offline-status{font-size:12px;color:var(--mu);margin-top:5px}@media (prefers-reduced-motion:reduce){.enter>*,.blob{animation:none}}
 .new{font-style:normal;font-size:10px;font-weight:800;background:var(--ac);color:var(--on);border-radius:6px;padding:1px 6px}
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.tools .card{margin:0;text-align:center;font-size:13px}
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.tools .card{margin:0;text-align:center;font-size:13px}
 .opt{display:block;width:100%;text-align:start;margin-bottom:6px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .opt.good{border-color:#5cc98a;background:#5cc98a33}.opt.bad{border-color:#e07a7a;background:#e07a7a33}button.opt:disabled{opacity:1}
 .flip{display:flex;flex-direction:column;justify-content:space-between;align-items:center;width:100%;min-height:200px;gap:12px;text-align:center}.flip b{font-size:18px}
-.pomo{text-align:center}.pomo .row{justify-content:center}#ptime{font-size:56px;font-weight:800;color:var(--ac)}
+.term p{margin:2px 0}.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:8px;padding:1px 7px;margin-inline-start:6px}
 </style>
 </head>
 <body>
@@ -204,8 +204,6 @@ async function render(){
       page==='exam'?examPage(done,list,+arg||0,mine):cardsPage(done,list,+arg||0);
     }else if(page==='dict'){
       dictPage(done);
-    }else if(page==='pomo'){
-      pomoPage(done);
     }else if(page==='l'){
       const l=await offGetLecture(+arg);
       if(mine!==turn)return;
@@ -241,7 +239,7 @@ async function render(){
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">نسخة 6</p></section><div class="tools"><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a><a class="card" href="#pomo">⏱️ المؤقت</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">نسخة 7</p></section><div class="tools"><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
       autoSync(list);
@@ -255,7 +253,7 @@ async function render(){
   }catch(e){console.error(e);show('<div class="card">صار خطأ بالتحميل. تأكد من النت وحدّث الصفحة.<p class="mu" dir="ltr">'+esc(e.message)+'</p></div>')}
 }
 
-// ---------- Study tools: exams, flashcards, glossary, timer ----------
+// ---------- Study tools: exams, flashcards, glossary ----------
 const newTag=id=>load('seen-'+id,false)?'':'<em class="new">جديد</em> ';
 const pickHTML=()=>`<p class="mu">المادة</p><select id="ps"><option value="">اختار المادة</option>${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select><p class="mu">المحاضرة</p><select id="pl"></select>`;
 function bindPick(list,id,onPick){
@@ -270,7 +268,7 @@ function bindPick(list,id,onPick){
 }
 async function askJSON(lecture,prompt){
   if(!navigator.onLine)throw new Error('التوليد يحتاج نت.');
-  const res=await net(fetch(URL_+'/functions/v1/ai',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({lecture,client:me,messages:[{role:'user',text:prompt}]})}),90000);
+  const res=await net(fetch(URL_+'/functions/v1/ai',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({lecture,client:me,messages:[{role:'user',text:prompt}]})}),180000);
   const r=await res.json().catch(()=>({}));
   if(!res.ok||!r.text)throw new Error(r.error||'صار خطأ بالمساعد.');
   try{const data=JSON.parse(r.text.slice(r.text.indexOf('['),r.text.lastIndexOf(']')+1));if(Array.isArray(data))return data}catch{}
@@ -291,7 +289,7 @@ async function examPage(done,list,id,mine){
   if(id&&id!==exam.lecture&&!exam.busy)exam={...exam,lecture:id,qs:[]};
   if(!done(`<h2>📝 الامتحانات</h2><div id="soon"></div>${pickHTML()}
     <p class="mu">نوع الأسئلة</p><select id="pt">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
-    <p class="mu">العدد</p><select id="pn"><option>5</option><option>10</option></select>
+    <p class="mu">العدد</p><select id="pn">${[5,10,15,20,25,30,35,40,45,50].map(n=>`<option>${n}</option>`).join('')}</select>
     <button class="main" id="gen">✨ ولّد الأسئلة</button><p class="mu" id="emsg"></p><div id="qs"></div>`))return;
   countdown().then(h=>{if(mine===turn&&$('soon'))$('soon').innerHTML=h});
   $('pt').value=exam.type;$('pn').value=exam.n;
@@ -305,7 +303,8 @@ async function examPage(done,list,id,mine){
     try{
       const qs=(await askJSON(mineEx.lecture,examPrompt(mineEx.type,mineEx.n))).filter(validQ);
       if(!qs.length)throw new Error('ما طلعت أسئلة، جرب مرة ثانية.');
-      mineEx.qs=qs;
+      mineEx.qs=qs.slice(0,mineEx.n);
+      if(qs.length<mineEx.n)msg=`طلعت ${qs.length} من ${mineEx.n} سؤال.`;
     }catch(e){msg=e instanceof TypeError?'النت مقطوع أو المساعد ما يجاوب.':e.message}
     mineEx.busy=false;
     if($('gen')&&exam===mineEx){busy();$('emsg').textContent=msg;drawExam()}
@@ -364,100 +363,23 @@ function cardsPage(done,list,id){
   };
   draw();
 }
-const TERMS=`Confidentiality|السرية|المعلومة ما يشوفها إلا المخوّل.
-Integrity|السلامة|البيانات ما تتغير بدون تخويل.
-Availability|التوافر|الخدمة موجودة وقت الحاجة.
-CIA Triad|ثالوث الأمن|السرية والسلامة والتوافر.
-Authentication|المصادقة|التأكد من هوية المستخدم.
-Authorization|التخويل|تحديد شنو مسموح للمستخدم يسوي.
-Accounting|المحاسبة|تسجيل شنو سوى المستخدم ومتى.
-Non-repudiation|عدم الإنكار|ما يگدر المرسل ينكر إنه أرسل.
-Asset|الأصل|أي شي له قيمة ولازم ينحمي.
-Threat|التهديد|خطر محتمل يأذي الأصل.
-Vulnerability|الثغرة|نقطة ضعف يمكن تنستغل.
-Exploit|الاستغلال|طريقة أو كود يستفاد من ثغرة.
-Risk|المخاطرة|احتمال الضرر ومقدار تأثيره.
-Attack Surface|سطح الهجوم|كل النقاط اللي يمكن يدخل منها المهاجم.
-Malware|البرمجيات الخبيثة|أي برنامج مصمم للأذى.
-Virus|الفيروس|كود خبيث يلتصق بملف وينتشر من ينفتح.
-Worm|الدودة|تنتشر وحدها بالشبكة بدون تدخل المستخدم.
-Trojan|حصان طروادة|برنامج يبين مفيد وبداخله أذى.
-Ransomware|برمجيات الفدية|تشفر الملفات وتطلب فلوس.
-Spyware|برامج التجسس|تجمع معلوماتك بدون علمك.
-Keylogger|مسجل المفاتيح|يسجل كل شي تكتبه.
-Rootkit|روتكت|يخفي وجود المهاجم داخل النظام.
-Botnet|شبكة البوتات|أجهزة مصابة يتحكم بيها مهاجم.
-Phishing|التصيد|رسالة مزيفة حتى تنطي معلوماتك.
-Social Engineering|الهندسة الاجتماعية|خداع الناس بدل اختراق الأجهزة.
-DoS / DDoS|حجب الخدمة|إغراق الخدمة بالطلبات حتى توگف، وDDoS من أجهزة هواي.
-Man-in-the-Middle|رجل بالمنتصف|مهاجم يتوسط بين طرفين ويقرا أو يغير.
-Brute Force|القوة الغاشمة|تجربة كلمات مرور هواي لحد ما تصيب.
-SQL Injection|حقن SQL|إدخال يغير استعلام قاعدة البيانات.
-XSS|حقن السكربت|كود يشتغل بمتصفح زائر الموقع.
-Zero-day|ثغرة يوم الصفر|ثغرة ما إلها ترقيع بعد.
-Patch|الترقيع|تحديث يسد ثغرة أو خطأ.
-Encryption|التشفير|تحويل البيانات لشكل ما ينقرا بدون مفتاح.
-Decryption|فك التشفير|إرجاع البيانات المشفرة لأصلها.
-Symmetric Encryption|التشفير المتناظر|نفس المفتاح للتشفير وفكه، مثل AES.
-Asymmetric Encryption|التشفير غير المتناظر|مفتاح عام ومفتاح خاص، مثل RSA.
-Hashing|التجزئة|بصمة ثابتة الطول ما ترجع لأصلها.
-Salt|الملح|قيمة عشوائية تنضاف لكلمة المرور قبل التجزئة.
-Digital Signature|التوقيع الرقمي|يثبت المرسل وإن الرسالة ما تغيرت.
-Certificate|الشهادة الرقمية|تربط المفتاح العام بهوية صاحبه.
-PKI|البنية التحتية للمفاتيح|نظام إصدار الشهادات وإدارتها.
-MFA|المصادقة المتعددة|أكثر من دليل للدخول، مثل باسورد ورمز.
-Firewall|الجدار الناري|يسمح أو يمنع مرور الشبكة حسب قواعد.
-IDS / IPS|كشف ومنع التسلل|IDS ينبه، وIPS يمنع هم.
-VPN|الشبكة الخاصة الافتراضية|نفق مشفر عبر الإنترنت.
-Proxy|الوكيل|وسيط يمرر الطلبات نيابة عنك.
-DMZ|المنطقة المعزولة|شبكة وسطية للخوادم العامة.
-IP Address|عنوان IP|عنوان الجهاز بالشبكة.
-MAC Address|عنوان MAC|عنوان كارت الشبكة المادي.
-Port|المنفذ|رقم يحدد الخدمة على الجهاز.
-DNS|نظام أسماء النطاقات|يحول اسم الموقع إلى IP.
-HTTPS / TLS|الاتصال المشفر|تشفير البيانات بين المتصفح والموقع.
-Protocol|البروتوكول|قواعد التخاطب بين الأجهزة.
-Least Privilege|أقل صلاحية|كل واحد ياخذ بس اللي يحتاجه.
-Defense in Depth|الدفاع متعدد الطبقات|أكثر من طبقة حماية.
-Backup|النسخ الاحتياطي|نسخة من البيانات للاسترجاع.
-Log|السجل|تدوين أحداث النظام.
-Incident Response|الاستجابة للحوادث|خطوات التعامل مع هجوم صار.
-Penetration Testing|اختبار الاختراق|فحص مصرّح به لكشف الثغرات.
-Sandbox|صندوق الرمل|بيئة معزولة لتشغيل شي مشكوك بيه.`.split('\n').map(x=>x.split('|'));
+const TERMS=[["Abbreviation","الاختصار","شكل قصير للكلمة.","en"],["Absolute Value","القيمة المطلقة","بُعد العدد عن الصفر.","math"],["Access Control","التحكم بالوصول","قواعد تحدد منو يوصل لشنو.","cyber"],["Accounting","المحاسبة","تسجيل شنو سوى المستخدم ومتى.","cyber"],["Active Element","عنصر فعال","يجهز طاقة مثل المصدر.","circ"],["Active Voice","المبني للمعلوم","الفاعل هو اللي يسوي الفعل.","en"],["Adjective","الصفة","توصف الاسم.","en"],["Adverb","الظرف","يوصف الفعل أو الصفة.","en"],["Algorithm","الخوارزمية","خطوات مرتبة لحل مسألة.","prog"],["Alternating Current (AC)","التيار المتناوب","يغير اتجاهه دورياً.","circ"],["Ammeter","الأميتر","يقيس التيار ويربط على التوالي.","circ"],["Ampere","الأمبير","وحدة التيار.","circ"],["Amplitude","السعة العظمى","أعلى قيمة للموجة.","circ"],["Angle","الزاوية","الانفراج بين مستقيمين.","math"],["Antiderivative","المشتقة العكسية","دالة مشتقتها الدالة المطلوبة.","math"],["Antonym","التضاد","كلمة بعكس المعنى.","en"],["Application Software","البرامج التطبيقية","برامج تنجز مهام المستخدم.","comp"],["Argument","الوسيط","القيمة اللي تنرسل للدالة من تستدعيها.","prog"],["Array","المصفوفة","عناصر من نفس النوع ورا بعض.","prog"],["Article","أداة التعريف والتنكير","a, an, the.","en"],["Asset","الأصل","أي شي له قيمة ولازم ينحمي.","cyber"],["Assignment","الإسناد","خزن قيمة داخل متغير.","prog"],["Asymmetric Encryption","التشفير غير المتناظر","مفتاح عام ومفتاح خاص، مثل RSA.","cyber"],["Asymptote","خط التقارب","مستقيم يقترب منه المنحني.","math"],["Attachment","المرفق","ملف ينرسل ويا الإيميل.","comp"],["Attack Surface","سطح الهجوم","كل النقاط اللي يمكن يدخل منها المهاجم.","cyber"],["Authentication","المصادقة","التأكد من هوية المستخدم.","cyber"],["Authorization","التخويل","تحديد شنو مسموح للمستخدم يسوي.","cyber"],["Auxiliary Verb","فعل مساعد","مثل be, do, have.","en"],["Availability","التوافر","الخدمة موجودة وقت الحاجة.","cyber"],["Backdoor","الباب الخلفي","طريق دخول مخفي يتجاوز الحماية.","cyber"],["Backup","النسخ الاحتياطي","نسخة من البيانات للاسترجاع.","cyber"],["Biometrics","القياسات الحيوية","التحقق بالبصمة أو الوجه.","cyber"],["Bit / Byte","البت والبايت","البايت يساوي 8 بت.","comp"],["Boolean","منطقي","نوع قيمته صح أو خطأ.","prog"],["Botnet","شبكة البوتات","أجهزة مصابة يتحكم بيها مهاجم.","cyber"],["Branch","الفرع","مسار بيه عنصر واحد.","circ"],["break","إيقاف التكرار","يطلع من الحلقة أو switch.","prog"],["Browser","المتصفح","برنامج لفتح المواقع.","comp"],["Brute Force","القوة الغاشمة","تجربة كلمات مرور هواي لحد ما تصيب.","cyber"],["Bug","خلل","خطأ بالبرنامج.","prog"],["Cache","الذاكرة المؤقتة","تخزن المستخدم بكثرة لتسريعه.","comp"],["Capacitance","السعة","قابلية خزن الشحنة، وحدتها فاراد.","circ"],["Capacitor","المتسعة","تخزن طاقة بمجال كهربائي.","circ"],["Cell","الخلية","تقاطع صف وعمود بالجدول.","comp"],["Certificate","الشهادة الرقمية","تربط المفتاح العام بهوية صاحبه.","cyber"],["Chain Rule","قاعدة السلسلة","اشتقاق دالة داخل دالة.","math"],["Char","حرف","نوع يخزن رمز واحد.","prog"],["Charge","الشحنة","خاصية كهربائية وحدتها كولوم.","circ"],["CIA Triad","ثالوث الأمن","السرية والسلامة والتوافر.","cyber"],["Cipher","خوارزمية التشفير","الطريقة اللي تتشفر بيها البيانات.","cyber"],["Ciphertext","النص المشفر","البيانات بعد التشفير.","cyber"],["Circuit","الدائرة","مسار مغلق للتيار.","circ"],["Class","الصنف","قالب تنبني منه الكائنات.","prog"],["Clause","العبارة","مجموعة كلمات بيها فاعل وفعل.","en"],["Cloud Storage","التخزين السحابي","خزن الملفات على خوادم بالإنترنت.","comp"],["Comment","التعليق","ملاحظة بالكود ما تتنفذ.","prog"],["Comparative","صيغة المقارنة","مثل bigger.","en"],["Compiler","المترجم","يحول الكود كله للغة الآلة قبل التشغيل.","prog"],["Complex Number","العدد المركب","a + bi حيث i² = -1.","math"],["Composite Function","دالة مركبة","تعويض دالة داخل دالة.","math"],["Condition","الشرط","تعبير نتيجته صح أو خطأ.","prog"],["Conditional","الجملة الشرطية","تبدي غالباً بـ if.","en"],["Conductance","المواصلة","مقلوب المقاومة، وحدتها سيمنز.","circ"],["Conductor","الموصل","يمرر التيار بسهولة.","circ"],["Confidentiality","السرية","المعلومة ما يشوفها إلا المخوّل.","cyber"],["Conjunction","أداة الربط","مثل and, but, because.","en"],["Consonant","حرف صحيح","كل الحروف غير العلة.","en"],["Constant","الثابت","قيمة ما تتغير.","prog"],["Constant of Integration","ثابت التكامل","C اللي ينضاف للتكامل غير المحدد.","math"],["continue","تخطي الدورة","ينتقل للدورة الجاية بالحلقة.","prog"],["Continuity","الاستمرارية","المنحني بدون انقطاع.","math"],["Coordinate","الإحداثي","أرقام تحدد موقع نقطة.","math"],["Cosine","جيب التمام","المجاور على الوتر.","math"],["Countable Noun","اسم معدود","يگدر ينعد.","en"],["CPU","المعالج","ينفذ التعليمات.","comp"],["Critical Point","النقطة الحرجة","المشتقة عندها صفر أو غير موجودة.","math"],["Cryptography","علم التشفير","علم حماية المعلومات بالرياضيات.","cyber"],["Current","التيار","معدل مرور الشحنة.","circ"],["Current Divider","مقسم التيار","التيار يتوزع على فروع التوازي.","circ"],["Data Type","نوع البيانات","يحدد شكل القيمة وحجمها.","prog"],["Database","قاعدة البيانات","بيانات منظمة يسهل البحث بيها.","comp"],["Debugging","تتبع الأخطاء","البحث عن الخلل وتصليحه.","prog"],["Declaration","التصريح","تعريف اسم ونوع المتغير أو الدالة.","prog"],["Decryption","فك التشفير","إرجاع البيانات المشفرة لأصلها.","cyber"],["Defense in Depth","الدفاع متعدد الطبقات","أكثر من طبقة حماية.","cyber"],["Definite Integral","التكامل المحدد","تكامل بحدود، يمثل مساحة.","math"],["Dependent Source","مصدر معتمد","قيمته تعتمد على تيار أو فولتية بالدائرة.","circ"],["Derivative","المشتقة","معدل تغير الدالة.","math"],["Desktop","سطح المكتب","الشاشة الرئيسية للنظام.","comp"],["Determinant","المحدد","عدد ينحسب من مصفوفة مربعة.","math"],["Dictionary Attack","هجوم القاموس","تجربة قائمة كلمات مرور شائعة.","cyber"],["Differentiation","الاشتقاق","إيجاد المشتقة.","math"],["Digital Forensics","الأدلة الرقمية","جمع وتحليل الأدلة من الأجهزة.","cyber"],["Digital Signature","التوقيع الرقمي","يثبت المرسل وإن الرسالة ما تغيرت.","cyber"],["Diode","الثنائي","يمرر التيار باتجاه واحد.","circ"],["Direct Current (DC)","التيار المستمر","باتجاه واحد.","circ"],["DNS","نظام أسماء النطاقات","يحول اسم الموقع إلى IP.","comp"],["do-while","حلقة do-while","تتنفذ مرة على الأقل ثم تفحص الشرط.","prog"],["Domain","المجال","القيم المسموح تعويضها.","math"],["DoS / DDoS","حجب الخدمة","إغراق الخدمة بالطلبات حتى توگف.","cyber"],["Driver","التعريف","برنامج يشغل قطعة بالحاسوب.","comp"],["Email","البريد الإلكتروني","إرسال الرسائل عبر الشبكة.","comp"],["Encryption","التشفير","تحويل البيانات لشكل ما ينقرا بدون مفتاح.","cyber"],["Equation","المعادلة","مساواة بيها مجهول.","math"],["Exploit","الاستغلال","طريقة أو كود يستفاد من ثغرة.","cyber"],["Exponent","الأس","عدد مرات ضرب الأساس بنفسه.","math"],["Exponential Function","الدالة الأسية","المتغير بيها بالأس.","math"],["Extension","الامتداد","يدل على نوع الملف مثل pdf.","comp"],["Factorial","المضروب","n! = حاصل ضرب الأعداد من 1 إلى n.","math"],["File / Folder","الملف والمجلد","المجلد يجمع الملفات.","comp"],["Firewall","الجدار الناري","يسمح أو يمنع مرور الشبكة حسب قواعد.","cyber"],["Float / Double","عدد عشري","أعداد بيها فاصلة، وdouble أدق.","prog"],["Flowchart","المخطط الانسيابي","رسم يوضح خطوات الخوارزمية.","prog"],["for Loop","حلقة for","تكرار معروف عدد مراته غالباً.","prog"],["Formula","الصيغة","عملية حسابية بـ Excel تبدي بـ =.","comp"],["Frequency","التردد","عدد الدورات بالثانية، وحدته هرتز.","circ"],["Function","الدالة","جزء كود له اسم ينعاد استخدامه.","prog"],["Function","الدالة","كل مدخل إله مخرج واحد.","math"],["Future Tense","المستقبل","will أو be going to.","en"],["Gerund","المصدر بـ ing","فعل يشتغل كاسم.","en"],["Global Variable","متغير عام","معرف خارج الدوال ومتاح للكل.","prog"],["GPU","معالج الرسوميات","يعالج الصور والفيديو.","comp"],["Gradient / Slope","الميل","مقدار انحدار المستقيم.","math"],["Ground","الأرضي","نقطة المرجع للفولتية.","circ"],["Hard Disk (HDD)","القرص الصلب","تخزين دائم ميكانيكي.","comp"],["Hardening","التقوية","تقليل نقاط الضعف بإعدادات أأمن.","cyber"],["Hardware","المكونات المادية","الأجزاء اللي تلمسها.","comp"],["Hashing","التجزئة","بصمة ثابتة الطول ما ترجع لأصلها.","cyber"],["Honeypot","المصيدة","نظام وهمي يجذب المهاجمين لمراقبتهم.","cyber"],["HTTPS / TLS","الاتصال المشفر","تشفير البيانات بين المتصفح والموقع.","comp"],["IDS / IPS","كشف ومنع التسلل","IDS ينبه، وIPS يمنع هم.","cyber"],["if / else","الشرطية","تنفذ كود حسب الشرط.","prog"],["Impedance","الممانعة","مقاومة دائرة AC للتيار.","circ"],["Imperative","صيغة الأمر","مثل Open the file.","en"],["Incident Response","الاستجابة للحوادث","خطوات التعامل مع هجوم صار.","cyber"],["Indefinite Integral","التكامل غير المحدد","تكامل بدون حدود.","math"],["Index","الفهرس","رقم موقع العنصر، يبدي من صفر.","prog"],["Inductance","المحاثة","مقاومة تغير التيار، وحدتها هنري.","circ"],["Inductor","الملف","يخزن طاقة بمجال مغناطيسي.","circ"],["Inequality","المتباينة","علاقة أكبر أو أصغر.","math"],["Infinitive","المصدر","to + الفعل المجرد.","en"],["Initialization","التهيئة","إعطاء أول قيمة للمتغير.","prog"],["Input / Output","الإدخال والإخراج","مثل cin و cout.","prog"],["Insider Threat","التهديد الداخلي","خطر من شخص داخل المؤسسة.","cyber"],["Insulator","العازل","ما يمرر التيار تقريباً.","circ"],["Integer","عدد صحيح","عدد بدون فاصلة.","prog"],["Integration","التكامل","عملية عكس الاشتقاق.","math"],["Integrity","السلامة","البيانات ما تتغير بدون تخويل.","cyber"],["Interpreter","المفسر","ينفذ الكود سطر سطر.","prog"],["Inverse Function","الدالة العكسية","تعكس عمل الدالة.","math"],["IP Address","عنوان IP","عنوان الجهاز بالشبكة.","comp"],["Iteration","الدورة","تنفيذ واحد لجسم الحلقة.","prog"],["KCL","قانون كيرشوف للتيار","مجموع الداخل للعقدة يساوي الخارج.","circ"],["Kernel","النواة","قلب نظام التشغيل.","comp"],["Keyboard Shortcut","اختصار لوحة المفاتيح","مثل Ctrl+C للنسخ.","comp"],["Keylogger","مسجل المفاتيح","يسجل كل شي تكتبه.","cyber"],["KVL","قانون كيرشوف للفولتية","مجموع الفولتيات بالحلقة صفر.","circ"],["L'Hopital Rule","قاعدة لوبيتال","لحساب غايات 0/0 بالاشتقاق.","math"],["LAN","الشبكة المحلية","شبكة بمكان محدود.","comp"],["Least Privilege","أقل صلاحية","كل واحد ياخذ بس اللي يحتاجه.","cyber"],["Library","المكتبة","دوال جاهزة تستخدمها.","prog"],["Limit","الغاية","القيمة اللي تقترب منها الدالة.","math"],["Load","الحمل","الجزء اللي يستهلك الطاقة.","circ"],["Local Variable","متغير محلي","معرف داخل دالة وما ينشاف براها.","prog"],["Logarithm","اللوغاريتم","الأس اللي نرفع له الأساس.","math"],["Logic Error","خطأ منطقي","البرنامج يشتغل بس نتيجته غلط.","prog"],["Loop","الحلقة","تكرار مجموعة أوامر.","prog"],["Loop","الحلقة المغلقة","مسار يرجع لنقطة البداية.","circ"],["MAC Address","عنوان MAC","عنوان كارت الشبكة المادي.","comp"],["Malware","البرمجيات الخبيثة","أي برنامج مصمم للأذى.","cyber"],["Man-in-the-Middle","رجل بالمنتصف","مهاجم يتوسط بين طرفين ويقرا أو يغير.","cyber"],["Matrix","المصفوفة","أعداد مرتبة بصفوف وأعمدة.","math"],["Maximum / Minimum","العظمى والصغرى","أعلى وأوطأ قيمة.","math"],["Mesh Analysis","تحليل الحلقات","حل الدائرة بتيارات الحلقات.","circ"],["MFA","المصادقة المتعددة","أكثر من دليل للدخول، مثل باسورد ورمز.","cyber"],["Modal Verb","الأفعال الناقصة","can, must, should.","en"],["Modem","المودم","يربط جهازك بمزود الإنترنت.","comp"],["Modulus (%)","باقي القسمة","يرجع الباقي، مثل 7%3 = 1.","prog"],["Motherboard","اللوحة الأم","تربط كل القطع.","comp"],["Nested Loop","حلقة متداخلة","حلقة داخل حلقة.","prog"],["Network","الشبكة","أجهزة مرتبطة تتبادل البيانات.","comp"],["Nodal Analysis","تحليل العقد","حل الدائرة بفولتيات العقد.","circ"],["Node","العقدة","نقطة التقاء عنصرين أو أكثر.","circ"],["Non-repudiation","عدم الإنكار","ما يگدر المرسل ينكر إنه أرسل.","cyber"],["Norton Theorem","نظرية نورتن","دائرة مكافئة بمصدر تيار ومقاومة توازي.","circ"],["Noun","الاسم","يدل على شخص أو شي أو مكان.","en"],["Object","المفعول به","يقع عليه الفعل.","en"],["Ohm","الأوم","وحدة المقاومة.","circ"],["Ohm's Law","قانون أوم","V = I × R.","circ"],["Open Circuit","دائرة مفتوحة","ماكو تيار.","circ"],["Operating System","نظام التشغيل","يدير الجهاز والبرامج.","comp"],["Operator","المعامل","رمز يسوي عملية، مثل + و ==.","prog"],["Paragraph","الفقرة","جمل عن فكرة واحدة.","en"],["Parallel","التوازي","نفس الفولتية على العناصر.","circ"],["Parameter","المعامل المستلم","المتغير المكتوب بتعريف الدالة.","prog"],["Passive Element","عنصر خامل","يستهلك أو يخزن طاقة.","circ"],["Passive Voice","المبني للمجهول","be + التصريف الثالث.","en"],["Past Continuous","الماضي المستمر","was/were + ing.","en"],["Past Participle","التصريف الثالث","مثل written.","en"],["Past Perfect","الماضي التام","had + التصريف الثالث.","en"],["Past Simple","الماضي البسيط","حدث خلص بالماضي.","en"],["Patch","الترقيع","تحديث يسد ثغرة أو خطأ.","cyber"],["Penetration Testing","اختبار الاختراق","فحص مصرّح به لكشف الثغرات.","cyber"],["Phishing","التصيد","رسالة مزيفة حتى تنطي معلوماتك.","cyber"],["PKI","البنية التحتية للمفاتيح","نظام إصدار الشهادات وإدارتها.","cyber"],["Plaintext","النص الصريح","البيانات قبل التشفير.","cyber"],["Plural","الجمع","أكثر من واحد.","en"],["Pointer","المؤشر","متغير يخزن عنوان بالذاكرة.","prog"],["Polynomial","متعددة الحدود","مجموع حدود بأسس صحيحة موجبة.","math"],["Port","المنفذ","رقم يحدد الخدمة على الجهاز.","comp"],["Power","القدرة","P = V × I، وحدتها واط.","circ"],["Prefix","البادئة","تنضاف أول الكلمة مثل un.","en"],["Preposition","حرف الجر","مثل in, on, at.","en"],["Present Continuous","المضارع المستمر","am/is/are + ing.","en"],["Present Perfect","المضارع التام","have/has + التصريف الثالث.","en"],["Present Simple","المضارع البسيط","للعادات والحقائق.","en"],["Probability","الاحتمال","فرصة وقوع حدث.","math"],["Product Rule","قاعدة الضرب","اشتقاق حاصل ضرب دالتين.","math"],["Pronoun","الضمير","يحل محل الاسم.","en"],["Protocol","البروتوكول","قواعد التخاطب بين الأجهزة.","comp"],["Proxy","الوكيل","وسيط يمرر الطلبات نيابة عنك.","comp"],["Punctuation","علامات الترقيم","مثل النقطة والفارزة.","en"],["Quadratic Equation","المعادلة التربيعية","أعلى أس بيها 2.","math"],["Quotient Rule","قاعدة القسمة","اشتقاق قسمة دالتين.","math"],["Radian","الراديان","وحدة زاوية، π تساوي 180 درجة.","math"],["RAM","الذاكرة العشوائية","مؤقتة وتنمسح بالإطفاء.","comp"],["Range","المدى","قيم المخرجات.","math"],["Ransomware","برمجيات الفدية","تشفر الملفات وتطلب فلوس.","cyber"],["Recursion","الاستدعاء الذاتي","دالة تستدعي نفسها.","prog"],["Reference","المرجع","اسم ثاني لنفس المتغير.","prog"],["Relative Pronoun","ضمير الوصل","who, which, that.","en"],["Resistance","المقاومة","إعاقة مرور التيار.","circ"],["Resistor","المقاوم","عنصر يحدد التيار.","circ"],["return","الإرجاع","يرجع قيمة وينهي الدالة.","prog"],["Risk","المخاطرة","احتمال الضرر ومقدار تأثيره.","cyber"],["ROM","ذاكرة القراءة","دائمة وبيها تعليمات الإقلاع.","comp"],["Rootkit","روتكت","يخفي وجود المهاجم داخل النظام.","cyber"],["Router","الراوتر","يوجه البيانات بين الشبكات.","comp"],["Runtime Error","خطأ تشغيل","يطلع أثناء تنفيذ البرنامج.","prog"],["Salt","الملح","قيمة عشوائية تنضاف لكلمة المرور قبل التجزئة.","cyber"],["Sandbox","صندوق الرمل","بيئة معزولة لتشغيل شي مشكوك بيه.","cyber"],["Security Policy","سياسة الأمن","قوانين المؤسسة لحماية معلوماتها.","cyber"],["Sentence","الجملة","معنى تام.","en"],["Sequence","المتتابعة","أعداد مرتبة وفق قاعدة.","math"],["Series","المتسلسلة","مجموع حدود المتتابعة.","math"],["Series","التوالي","نفس التيار يمر بالعناصر.","circ"],["Server","الخادم","جهاز يقدم خدمة لغيره.","comp"],["Set","المجموعة","تجمع عناصر محددة.","math"],["Short Circuit","دائرة قصر","مسار مقاومته صفر تقريباً.","circ"],["Sine","الجيب","المقابل على الوتر.","math"],["Social Engineering","الهندسة الاجتماعية","خداع الناس بدل اختراق الأجهزة.","cyber"],["Software","البرمجيات","البرامج والأنظمة.","comp"],["Spoofing","الانتحال","تزييف الهوية أو العنوان.","cyber"],["Spreadsheet","جدول البيانات","مثل Excel للحسابات.","comp"],["Spyware","برامج التجسس","تجمع معلوماتك بدون علمك.","cyber"],["SQL Injection","حقن SQL","إدخال يغير استعلام قاعدة البيانات.","cyber"],["SSD","قرص الحالة الصلبة","تخزين أسرع بدون أجزاء متحركة.","comp"],["String","النص","سلسلة حروف.","prog"],["Structure","التركيب","يجمع أنواع مختلفة تحت اسم واحد.","prog"],["Structured Programming","البرمجة المهيكلة","تقسيم البرنامج إلى تسلسل وشرط وتكرار ودوال.","prog"],["Subject","الفاعل","منو سوى الفعل.","en"],["Suffix","اللاحقة","تنضاف آخر الكلمة مثل ness.","en"],["Superlative","صيغة التفضيل","مثل the biggest.","en"],["Superposition","التراكب","نحسب تأثير كل مصدر وحده ثم نجمع.","circ"],["switch","الاختيار المتعدد","يختار حالة حسب قيمة.","prog"],["Switch","المبدل","يربط أجهزة الشبكة المحلية.","comp"],["Symmetric Encryption","التشفير المتناظر","نفس المفتاح للتشفير وفكه، مثل AES.","cyber"],["Synonym","الترادف","كلمة بنفس المعنى.","en"],["Syntax Error","خطأ قواعدي","كتابة مخالفة لقواعد اللغة.","prog"],["Tangent","الظل / المماس","المقابل على المجاور، أو خط يمس المنحني.","math"],["Tense","الزمن","يحدد وقت الحدث.","en"],["Thevenin Theorem","نظرية ثفنن","دائرة مكافئة بمصدر فولتية ومقاومة توالي.","circ"],["Threat","التهديد","خطر محتمل يأذي الأصل.","cyber"],["Transistor","الترانزستور","للتكبير أو كمفتاح.","circ"],["Transpose","منقول المصفوفة","تبديل الصفوف بالأعمدة.","math"],["Trigonometry","المثلثات","دراسة علاقات الزوايا والأضلاع.","math"],["Trojan","حصان طروادة","برنامج يبين مفيد وبداخله أذى.","cyber"],["URL","عنوان الموقع","الرابط الكامل للصفحة.","comp"],["Variable","المتغير","مكان بالذاكرة له اسم وقيمة.","prog"],["Vector","المتجه","كمية لها مقدار واتجاه.","math"],["Verb","الفعل","يدل على حدث أو حالة.","en"],["Virtual Machine","الآلة الافتراضية","حاسوب وهمي داخل حاسوبك.","comp"],["Virus","الفيروس","كود خبيث يلتصق بملف وينتشر من ينفتح.","cyber"],["Voltage","الفولتية","فرق الجهد بين نقطتين.","circ"],["Voltage Divider","مقسم الفولتية","الفولتية تتوزع على مقاومات التوالي.","circ"],["Voltmeter","الفولتميتر","يقيس الفولتية ويربط على التوازي.","circ"],["Vowel","حرف علة","a, e, i, o, u.","en"],["VPN","الشبكة الخاصة الافتراضية","نفق مشفر عبر الإنترنت.","comp"],["Vulnerability","الثغرة","نقطة ضعف يمكن تنستغل.","cyber"],["WAN","الشبكة الواسعة","تغطي مناطق بعيدة.","comp"],["while Loop","حلقة while","تستمر مادام الشرط صح.","prog"],["Wi-Fi","الشبكة اللاسلكية","اتصال بدون أسلاك.","comp"],["Word Processor","معالج النصوص","مثل Word للكتابة.","comp"],["Worm","الدودة","تنتشر وحدها بالشبكة.","cyber"],["XSS","حقن السكربت","كود يشتغل بمتصفح زائر الموقع.","cyber"],["Zero-day","ثغرة يوم الصفر","ثغرة ما إلها ترقيع بعد.","cyber"]];
+let dictSub='';
 function dictPage(done){
-  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>📖 قاموس المصطلحات</h2><input id="dq" type="search" placeholder="ابحث بالعربي أو الإنكليزي..." aria-label="بحث"><div id="dl"></div>`))return;
-  const draw=()=>{const q=$('dq').value.trim().toLowerCase();$('dl').innerHTML=TERMS.filter(t=>t.join(' ').toLowerCase().includes(q)).map(t=>`<div class="card"><b dir="ltr" style="display:block">${esc(t[0])}</b><b>${esc(t[1])}</b><p class="mu">${esc(t[2])}</p></div>`).join('')||'<p class="mu">ماكو نتائج.</p>'};
-  $('dq').oninput=draw;draw();
-}
-const MODES={study:['دراسة',25*60],rest:['راحة',5*60]};
-let pomo=load('pomo',{mode:'study',left:25*60,end:0,count:0}),pomoTick=0,audio;
-function beep(){try{const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start();o.stop(audio.currentTime+.6)}catch{}}
-function pomoStep(){
-  if(pomo.end){
-    pomo.left=Math.max(0,Math.round((pomo.end-Date.now())/1000));
-    if(!pomo.left){
-      if(pomo.mode==='study')pomo.count++;
-      pomo.mode=pomo.mode==='study'?'rest':'study';pomo.left=MODES[pomo.mode][1];pomo.end=0;save('pomo',pomo);beep();
-    }
-  }
-  if(!pomo.end){clearInterval(pomoTick);pomoTick=0}
-  if($('ptime')){
-    $('ptime').textContent=String(Math.floor(pomo.left/60)).padStart(2,'0')+':'+String(pomo.left%60).padStart(2,'0');
-    $('pmode').textContent=MODES[pomo.mode][0];$('pgo').textContent=pomo.end?'إيقاف مؤقت':'ابدأ';
-    $('pcount').textContent='جولات خلصتها: '+pomo.count;
-  }
-}
-function pomoPage(done){
-  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>⏱️ مؤقت الدراسة</h2><div class="card pomo"><p id="pmode"></p><p id="ptime" dir="ltr"></p><div class="row"><button class="main" id="pgo"></button><button id="preset">تصفير</button></div><p class="mu" id="pcount"></p></div><p class="mu">25 دقيقة دراسة و5 راحة. خلي التطبيق مفتوح حتى تسمع التنبيه.</p>`))return;
-  $('pgo').onclick=()=>{
-    try{audio??=new AudioContext();audio.resume()}catch{}
-    if(pomo.end){pomo.left=Math.max(1,Math.round((pomo.end-Date.now())/1000));pomo.end=0}
-    else pomo.end=Date.now()+pomo.left*1000;
-    save('pomo',pomo);if(pomo.end&&!pomoTick)pomoTick=setInterval(pomoStep,500);pomoStep();
+  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>📖 قاموس المصطلحات</h2><input id="dq" type="search" placeholder="ابحث بالعربي أو الإنكليزي..." aria-label="بحث"><div class="row" id="df">${[['','📚','الكل'],...S].map(x=>`<button data-s="${x[0]}">${x[1]} ${x[2]} (${TERMS.filter(t=>!x[0]||t[3]===x[0]).length})</button>`).join('')}</div><p class="mu" id="dn"></p><div id="dl"></div>`))return;
+  const draw=()=>{
+    const q=$('dq').value.trim().toLowerCase(),hit=TERMS.filter(t=>(!dictSub||t[3]===dictSub)&&(t[0]+' '+t[1]+' '+t[2]).toLowerCase().includes(q));
+    app.querySelectorAll('#df button').forEach(b=>b.className=b.dataset.s===dictSub?'main':'');
+    $('dn').textContent=hit.length+' مصطلح';
+    let letter='';
+    $('dl').innerHTML=hit.map(t=>{
+      const l=t[0][0].toUpperCase(),head=l!==letter?`<h3 dir="ltr">${letter=l}</h3>`:'',s=S.find(x=>x[0]===t[3]);
+      return head+`<div class="card term tint" style="--c:${C[t[3]][0]}"><p dir="ltr"><b>${esc(t[0])}</b></p><p><b>${esc(t[1])}</b> <span class="tag">${s[1]} ${s[2]}</span></p><p class="mu">${esc(t[2])}</p></div>`;
+    }).join('')||'<p class="mu">ماكو نتائج.</p>';
   };
-  $('preset').onclick=()=>{pomo={mode:'study',left:MODES.study[1],end:0,count:0};save('pomo',pomo);pomoStep()};
-  if(pomo.end&&!pomoTick)pomoTick=setInterval(pomoStep,500);
-  pomoStep();
+  $('dq').oninput=draw;
+  app.querySelectorAll('#df button').forEach(b=>b.onclick=()=>{dictSub=b.dataset.s;draw()});
+  draw();
 }
 async function countdown(){
   let exams=load('exams',[]);
