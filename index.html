@@ -115,10 +115,13 @@ async function offCacheLectures(rows){
   const d=await offOpen();await new Promise((resolve,reject)=>{const t=d.transaction(OFF_STORE,'readwrite'),st=t.objectStore(OFF_STORE);st.clear();rows.forEach(x=>st.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error)});d.close();
 }
 async function offCachedLectures(){return (await offAll(OFF_STORE)).filter(x=>x.published)}
+// never wait forever: some connections look online but never answer
+const net=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('النت ما يجاوب')),ms))]);
 async function offGetLecture(id){
-  if(!navigator.onLine){const row=await offGet(OFF_STORE,id);if(row)return row}
-  try{const row=await get(db.from('lectures').select('*').eq('id',id).single());await offPut(OFF_STORE,row).catch(()=>{});return row}
-  catch(e){const row=await offGet(OFF_STORE,id);if(row)return row;throw e}
+  const saved=await net(offGet(OFF_STORE,id),3000).catch(()=>null);
+  if(saved&&!navigator.onLine)return saved;
+  try{const row=await net(get(db.from('lectures').select('*').eq('id',id).single()),saved?2500:12000);offPut(OFF_STORE,row).catch(()=>{});return row}
+  catch(e){if(saved)return saved;throw e}
 }
 async function offFetchFile(row,kind){
   const path=kind==='s'?row.summary_path:row.file_path;if(!path)throw new Error('ماكو ملف');
@@ -126,9 +129,9 @@ async function offFetchFile(row,kind){
   if(cached?.blob&&(cached.path===path||!navigator.onLine))return cached.blob;
   const url=db.storage.from('files').getPublicUrl(path).data.publicUrl;
   let res;
-  try{res=await fetch(url);if(!res.ok)throw new Error('تعذّر تحميل الملف')}
+  try{res=await net(fetch(url),cached?.blob?5000:60000);if(!res.ok)throw new Error('تعذّر تحميل الملف')}
   catch(e){if(cached?.blob)return cached.blob;throw new Error('هذا الملف ما محفوظ على الجهاز، افتحه مرة وانت متصل بالنت')}
-  const blob=await res.blob();await offSaveFile(row.id,kind,blob,path).catch(()=>{});return blob;
+  const blob=await net(res.blob(),60000);await offSaveFile(row.id,kind,blob,path).catch(()=>{});return blob;
 }
 async function offRegister(){
   if(!('serviceWorker' in navigator))return;
@@ -166,11 +169,12 @@ app.addEventListener('click',e=>{
   b.textContent=fav.includes(id)?'★':'☆';
 });
 const all=async()=>{
-  if(!navigator.onLine)return offCachedLectures().catch(()=>[]);
+  const cached=await net(offCachedLectures(),3000).catch(()=>[]);
+  if(!navigator.onLine)return cached;
   try{
-    const rows=await get(db.from('lectures').select('id,subject,title,created_at,position,published,file_path,summary_path,summary,views').order('id',{ascending:false}));
-    await offCacheLectures(rows).catch(()=>{});return rows;
-  }catch(e){const cached=await offCachedLectures();if(cached.length)return cached;throw e}
+    const rows=await net(get(db.from('lectures').select('id,subject,title,created_at,position,published,file_path,summary_path,summary,views').order('id',{ascending:false})),cached.length?2500:8000);
+    offCacheLectures(rows).catch(()=>{});return rows;
+  }catch(e){console.warn(e);return cached}
 };
 const live=async()=>(await all()).filter(l=>l.published);
 
@@ -228,13 +232,13 @@ async function render(){
     }else{
       const list=await live();
       let exams=load('exams',[]);
-      if(navigator.onLine){const r=await db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3);if(r.data){exams=r.data;save('exams',exams)}}
+      if(navigator.onLine){const r=await net(db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3),2500).catch(()=>({}));if(r.data){exams=r.data;save('exams',exams)}}
       exams=exams.filter(x=>new Date(x.at)>Date.now());
       const soon=exams.map(x=>{const h=(new Date(x.at)-Date.now())/36e5;return `<div class="card item pin"><span class="ico">⏳</span><a><b>${esc(x.title)}</b><span class="mu">${h<24?'باقي '+Math.ceil(h)+' ساعة':'باقي '+Math.ceil(h/24)+' يوم'}</span></a></div>`}).join('');
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<section class="offline-box"><b>📚 مكتبة بدون إنترنت</b><p class="offline-status" id="offstatus">احفظ قائمة المحاضرات وملفاتها على هذا الجهاز حتى تفتحها بدون نت.</p><div class="prog" id="offbar" hidden><i style="width:0%"></i></div><button class="main" id="offsync">تجهيز المحتوى بدون إنترنت</button></section><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`<section class="offline-box"><b>📚 مكتبة بدون إنترنت</b><p class="offline-status" id="offstatus">احفظ قائمة المحاضرات وملفاتها على هذا الجهاز حتى تفتحها بدون نت.</p><div class="prog" id="offbar" hidden><i style="width:0%"></i></div><button class="main" id="offsync">تجهيز المحتوى بدون إنترنت</button><p class="offline-status">نسخة 4</p></section><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
       const syncBtn=$('offsync'),status=$('offstatus'),bar=$('offbar');
