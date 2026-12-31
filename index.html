@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سايبر هَب</title>
 <link rel="apple-touch-icon" href="/cyberhub/icon.png">
+<link rel="manifest" href="/cyberhub/manifest.webmanifest">
+<meta name="theme-color" content="#131722">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#131722;--tx:#dde3ee;--mu:#9da8bd;--ac:#86cdb2;--on:#14201c;--glow:#243049;--line:#ffffff1c;--glass:#ffffff0d;--shine:#ffffff2e;--field:#0000002e;color-scheme:dark}
@@ -59,7 +63,7 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 #vpages{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px;direction:ltr}
 .pg{margin:0 auto 8px;background:#fff;border-radius:8px;overflow:hidden}.pg canvas{width:100%;height:100%;display:block}
 #vmsg{text-align:center;padding:20px;direction:rtl;color:var(--mu)}
-@media (prefers-reduced-motion:reduce){.enter>*,.blob{animation:none}}
+.offline-box{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--glass)}.offline-box .prog{height:7px;margin:8px 0}.offline-status{font-size:12px;color:var(--mu);margin-top:5px}@media (prefers-reduced-motion:reduce){.enter>*,.blob{animation:none}}
 </style>
 </head>
 <body>
@@ -82,6 +86,52 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+
+// ---------- Offline library (IndexedDB) ----------
+const OFF_DB='cyberhub-offline-v1', OFF_STORE='lectures', OFF_FILES='files';
+function offOpen(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(OFF_DB,1);
+    req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(OFF_STORE))d.createObjectStore(OFF_STORE,{keyPath:'id'});if(!d.objectStoreNames.contains(OFF_FILES))d.createObjectStore(OFF_FILES,{keyPath:'key'});};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });
+}
+async function offPut(store,value){
+  const d=await offOpen();return new Promise((resolve,reject)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(value);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)};});
+}
+async function offGet(store,key){
+  const d=await offOpen();return new Promise((resolve,reject)=>{const r=d.transaction(store).objectStore(store).get(key);r.onsuccess=()=>{d.close();resolve(r.result||null)};r.onerror=()=>{d.close();reject(r.error)};});
+}
+async function offAll(store){
+  const d=await offOpen();return new Promise((resolve,reject)=>{const r=d.transaction(store).objectStore(store).getAll();r.onsuccess=()=>{d.close();resolve(r.result||[])};r.onerror=()=>{d.close();reject(r.error)};});
+}
+async function offDelete(store,key){
+  const d=await offOpen();return new Promise((resolve,reject)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)};});
+}
+function offFileKey(id,kind){return String(id)+':'+kind}
+async function offSaveFile(id,kind,blob,name){await offPut(OFF_FILES,{key:offFileKey(id,kind),blob,name,updatedAt:Date.now()})}
+async function offReadFile(id,kind){return offGet(OFF_FILES,offFileKey(id,kind))}
+async function offCacheLectures(rows){
+  const d=await offOpen();await new Promise((resolve,reject)=>{const t=d.transaction(OFF_STORE,'readwrite'),st=t.objectStore(OFF_STORE);rows.forEach(x=>st.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error)});d.close();
+}
+async function offCachedLectures(){return (await offAll(OFF_STORE)).filter(x=>x.published)}
+async function offGetLecture(id){
+  try{const row=await get(db.from('lectures').select('*').eq('id',id).single());await offPut(OFF_STORE,row);return row}
+  catch(e){const row=await offGet(OFF_STORE,id);if(row)return row;throw e}
+}
+async function offFetchFile(row,kind){
+  const cached=await offReadFile(row.id,kind);if(cached?.blob)return cached.blob;
+  const path=kind==='s'?row.summary_path:row.file_path;if(!path)throw new Error('ماكو ملف');
+  const url=db.storage.from('files').getPublicUrl(path).data.publicUrl;
+  const res=await fetch(url);if(!res.ok)throw new Error('تعذّر تحميل الملف');
+  const blob=await res.blob();await offSaveFile(row.id,kind,blob,row.title);return blob;
+}
+async function offRegister(){
+  if(!('serviceWorker' in navigator))return;
+  try{await navigator.serviceWorker.register('/cyberhub/sw.js',{scope:'/cyberhub/'});}catch(e){console.warn('SW registration failed',e)}
+}
+offRegister();
+
 const URL_='https://dyfjggylufwtuqbwkzpk.supabase.co',KEY='sb_publishable_lxTdPtD8x490NWK2SXaIYw_vy7eSlEg';
 const db=supabase.createClient(URL_,KEY);
 const S=[["math","📐","الرياضيات"],["en","🔤","اللغة الإنكليزية"],["prog","💻","البرمجة المهيكلة"],["cyber","🔐","أساسيات الأمن السيبراني"],["circ","⚡","الدوائر الكهربائية"],["comp","🖥️","مهارات الحاسوب"]];
@@ -111,7 +161,12 @@ app.addEventListener('click',e=>{
   fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('fav',fav);
   b.textContent=fav.includes(id)?'★':'☆';
 });
-const all=()=>get(db.from('lectures').select('id,subject,title,created_at,position,published').order('id',{ascending:false}));
+const all=async()=>{
+  try{
+    const rows=await get(db.from('lectures').select('id,subject,title,created_at,position,published,file_path,summary_path,summary,views').order('id',{ascending:false}));
+    await offCacheLectures(rows);return rows;
+  }catch(e){const cached=await offCachedLectures();if(cached.length)return cached;throw e}
+};
 const live=async()=>(await all()).filter(l=>l.published);
 
 async function render(){
@@ -137,7 +192,7 @@ async function render(){
       const list=(await live()).filter(l=>fav.includes(l.id));
       done('<h2>المفضلة</h2>'+(list.map(row).join('')||'<p class="mu">اضغط ☆ يم أي محاضرة حتى تنحفظ هنا.</p>'));
     }else if(page==='l'){
-      const l=await get(db.from('lectures').select('*').eq('id',+arg).single());
+      const l=await offGetLecture(+arg);
       if(mine!==turn)return;
       theme(l.subject);
       recent=[l.id,...recent.filter(x=>x!==l.id)].slice(0,3);save('recent',recent);
@@ -172,9 +227,34 @@ async function render(){
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`<section class="offline-box"><b>📚 مكتبة بدون إنترنت</b><p class="offline-status" id="offstatus">احفظ قائمة المحاضرات وملفاتها على هذا الجهاز حتى تفتحها بدون نت.</p><div class="prog" id="offbar" hidden><i style="width:0%"></i></div><button class="main" id="offsync">تجهيز المحتوى بدون إنترنت</button></section><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
+      const syncBtn=$('offsync'),status=$('offstatus'),bar=$('offbar');
+      const updateOfflineStatus=async()=>{
+        try{
+          const cached=await offCachedLectures(),files=await offAll(OFF_FILES);
+          status.textContent=`محفوظ محلياً: ${cached.length} محاضرة، و${files.length} ملف.`;
+        }catch{status.textContent='التخزين المحلي غير متاح بهذا المتصفح.'}
+      };
+      updateOfflineStatus();
+      syncBtn.onclick=async()=>{
+        if(!navigator.onLine){status.textContent='اتصل بالإنترنت أولاً حتى تجهّز المكتبة.';return}
+        syncBtn.disabled=true;bar.hidden=false;status.textContent='جاري جلب قائمة المحاضرات...';
+        try{
+          const rows=await live();await offCacheLectures(rows);
+          const jobs=[];
+          for(const l of rows){if(l.file_path)jobs.push([l,'f']);if(l.summary_path)jobs.push([l,'s'])}
+          let doneCount=0,failed=0;
+          for(const [l,k] of jobs){
+            try{await offFetchFile(l,k)}catch(e){failed++;console.warn('Offline file download failed',l.id,k,e)}
+            doneCount++;bar.firstElementChild.style.width=(jobs.length?doneCount/jobs.length*100:100)+'%';
+            status.textContent=`جاري حفظ الملفات: ${doneCount} من ${jobs.length}`;
+          }
+          status.textContent=`اكتمل تجهيز القائمة والملفات. ${rows.length} محاضرة، ${jobs.length-failed} ملف محفوظ${failed?`، وتعذّر حفظ ${failed} ملف` : ''}.`;
+        }catch(e){status.textContent='تعذّر تجهيز المكتبة: '+(e.message||'خطأ غير معروف')}
+        finally{syncBtn.disabled=false;await updateOfflineStatus()}
+      };
       $('q').oninput=e=>{
         const q=e.target.value.trim().toLowerCase();
         $('main').hidden=!!q;$('found').hidden=!q;
@@ -199,16 +279,22 @@ async function openViewer(id,kind){
   $('vclose').onclick=()=>{if(opened)history.back();else location.hash='l/'+id};
   $('vpages').innerHTML='<p id="vmsg">جاري فتح الملف...</p>';
   try{
-    const l=await get(db.from('lectures').select('*').eq('id',id).single());
+    const l=await offGetLecture(id);
     const path=kind==='s'?l.summary_path:l.file_path;
     if(!path)throw new Error('ماكو ملف');
     if(mine!==view)return;
     const f=db.storage.from('files'),url=f.getPublicUrl(path).data.publicUrl;
     $('vtitle').textContent=l.title+(kind==='s'?' - الملخص':'');
-    $('vdown').href=f.getPublicUrl(path,{download:$('vtitle').textContent+'.pdf'}).data.publicUrl;
+    $('vdown').href=url;
     if(!lib){lib=await import(PDF+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([`import "${PDF}pdf.worker.min.mjs";`],{type:'text/javascript'}))}
     if(mine!==view)return;
-    task=lib.getDocument({url});
+    const saved=await offReadFile(id,kind);
+    if(saved?.blob)task=lib.getDocument({data:new Uint8Array(await saved.blob.arrayBuffer())});
+    else{
+      const blob=await offFetchFile(l,kind);
+      if(mine!==view)return;
+      task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())});
+    }
     const d=await task.promise;
     if(mine!==view)return;
     doc=d;await layout();

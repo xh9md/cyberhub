@@ -1,0 +1,12 @@
+{
+  "id": "/cyberhub/",
+  "name": "سايبر هَب",
+  "short_name": "سايبر هَب",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/cyberhub/",
+  "scope": "/cyberhub/",
+  "display": "standalone",
+  "background_color": "#131722",
+  "theme_color": "#131722"
+}
