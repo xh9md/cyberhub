@@ -1,35 +1,28 @@
-const CACHE_NAME = 'cyber-hub-v2';
-const ASSETS = ['./', './index.html'];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
-  self.skipWaiting();
+const CACHE='cyberhub-shell-v3';
+const BASE='/cyberhub/';
+const CDN='https://cdn.jsdelivr.net/npm/';
+const SHELL=[
+  BASE+'index.html',BASE+'manifest.webmanifest',BASE+'icon.png.JPG',
+  CDN+'@supabase/supabase-js@2',
+  CDN+'pdfjs-dist@6.2.108/legacy/build/pdf.min.mjs',
+  CDN+'pdfjs-dist@6.2.108/legacy/build/pdf.worker.min.mjs'
+];
+const keep=async(key,res)=>{if(res.ok){const c=await caches.open(CACHE);await c.put(key,res.clone())}return res};
+self.addEventListener('install',e=>{
+  e.waitUntil(Promise.all(SHELL.map(u=>fetch(u,{cache:'reload'}).then(r=>keep(u,r)).catch(()=>{}))).then(()=>self.skipWaiting()));
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE&&/^cyber-?hub/.test(n)).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
 });
-
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== 'GET') return;
-  if (url.origin !== self.location.origin || url.pathname.includes('/ai')) return;
-
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return res;
-      });
-    })
-  );
+self.addEventListener('fetch',e=>{
+  const req=e.request;
+  if(req.method!=='GET')return;
+  const url=new URL(req.url);
+  if(url.origin===location.origin){
+    // online: newest version. offline: saved copy
+    const key=req.mode==='navigate'?BASE+'index.html':req;
+    e.respondWith(fetch(req).then(r=>keep(key,r)).catch(()=>caches.match(key)));
+  }else if(req.url.startsWith(CDN)||url.hostname==='fonts.googleapis.com'||url.hostname==='fonts.gstatic.com'){
+    e.respondWith(caches.match(req.url).then(hit=>hit||fetch(req).then(r=>keep(req.url,r))));
+  }
 });

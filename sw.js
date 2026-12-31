@@ -1,39 +1,28 @@
-const CACHE='cyberhub-shell-v1';
+const CACHE='cyberhub-shell-v3';
 const BASE='/cyberhub/';
+const CDN='https://cdn.jsdelivr.net/npm/';
 const SHELL=[
-  BASE,BASE+'index.html',BASE+'manifest.webmanifest',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/pdf.min.mjs',
-  'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/pdf.worker.min.mjs'
+  BASE+'index.html',BASE+'manifest.webmanifest',BASE+'icon.png.JPG',
+  CDN+'@supabase/supabase-js@2',
+  CDN+'pdfjs-dist@6.2.108/legacy/build/pdf.min.mjs',
+  CDN+'pdfjs-dist@6.2.108/legacy/build/pdf.worker.min.mjs'
 ];
-self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(async c=>{
-    await Promise.all(SHELL.map(async url=>{try{const r=await fetch(url,{mode:'cors'});if(r.ok)await c.put(url,r)}catch(e){}}));
-  }).then(()=>self.skipWaiting()));
+const keep=async(key,res)=>{if(res.ok){const c=await caches.open(CACHE);await c.put(key,res.clone())}return res};
+self.addEventListener('install',e=>{
+  e.waitUntil(Promise.all(SHELL.map(u=>fetch(u,{cache:'reload'}).then(r=>keep(u,r)).catch(()=>{}))).then(()=>self.skipWaiting()));
 });
-self.addEventListener('activate',event=>{
-  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cyberhub-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE&&/^cyber-?hub/.test(n)).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
 });
-self.addEventListener('fetch',event=>{
-  const req=event.request;
+self.addEventListener('fetch',e=>{
+  const req=e.request;
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.origin===location.origin){
-    if(req.mode==='navigate'){
-      event.respondWith(fetch(req).then(res=>{
-        const copy=res.clone();caches.open(CACHE).then(c=>c.put(BASE+'index.html',copy));return res;
-      }).catch(()=>caches.match(BASE+'index.html')));
-      return;
-    }
-    event.respondWith(caches.match(req).then(hit=>hit||fetch(req).then(res=>{
-      if(res.ok)caches.open(CACHE).then(c=>c.put(req,res.clone()));return res;
-    })));
-    return;
-  }
-  if(url.hostname==='cdn.jsdelivr.net'){
-    event.respondWith(caches.open(CACHE).then(async cache=>{
-      const hit=await cache.match(req);if(hit)return hit;
-      const res=await fetch(req);if(res.ok)cache.put(req,res.clone());return res;
-    }));
+    // online: newest version. offline: saved copy
+    const key=req.mode==='navigate'?BASE+'index.html':req;
+    e.respondWith(fetch(req).then(r=>keep(key,r)).catch(()=>caches.match(key)));
+  }else if(req.url.startsWith(CDN)||url.hostname==='fonts.googleapis.com'||url.hostname==='fonts.gstatic.com'){
+    e.respondWith(caches.match(req.url).then(hit=>hit||fetch(req).then(r=>keep(req.url,r))));
   }
 });

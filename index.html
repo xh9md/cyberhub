@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سايبر هَب</title>
-<link rel="apple-touch-icon" href="/cyberhub/icon.png">
+<link rel="apple-touch-icon" href="/cyberhub/icon.png.JPG">
 <link rel="manifest" href="/cyberhub/manifest.webmanifest">
 <meta name="theme-color" content="#131722">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -109,22 +109,26 @@ async function offDelete(store,key){
   const d=await offOpen();return new Promise((resolve,reject)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(key);t.oncomplete=()=>{d.close();resolve()};t.onerror=()=>{d.close();reject(t.error)};});
 }
 function offFileKey(id,kind){return String(id)+':'+kind}
-async function offSaveFile(id,kind,blob,name){await offPut(OFF_FILES,{key:offFileKey(id,kind),blob,name,updatedAt:Date.now()})}
+async function offSaveFile(id,kind,blob,path){await offPut(OFF_FILES,{key:offFileKey(id,kind),blob,path,updatedAt:Date.now()})}
 async function offReadFile(id,kind){return offGet(OFF_FILES,offFileKey(id,kind))}
 async function offCacheLectures(rows){
-  const d=await offOpen();await new Promise((resolve,reject)=>{const t=d.transaction(OFF_STORE,'readwrite'),st=t.objectStore(OFF_STORE);rows.forEach(x=>st.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error)});d.close();
+  const d=await offOpen();await new Promise((resolve,reject)=>{const t=d.transaction(OFF_STORE,'readwrite'),st=t.objectStore(OFF_STORE);st.clear();rows.forEach(x=>st.put(x));t.oncomplete=resolve;t.onerror=()=>reject(t.error)});d.close();
 }
 async function offCachedLectures(){return (await offAll(OFF_STORE)).filter(x=>x.published)}
 async function offGetLecture(id){
-  try{const row=await get(db.from('lectures').select('*').eq('id',id).single());await offPut(OFF_STORE,row);return row}
+  if(!navigator.onLine){const row=await offGet(OFF_STORE,id);if(row)return row}
+  try{const row=await get(db.from('lectures').select('*').eq('id',id).single());await offPut(OFF_STORE,row).catch(()=>{});return row}
   catch(e){const row=await offGet(OFF_STORE,id);if(row)return row;throw e}
 }
 async function offFetchFile(row,kind){
-  const cached=await offReadFile(row.id,kind);if(cached?.blob)return cached.blob;
   const path=kind==='s'?row.summary_path:row.file_path;if(!path)throw new Error('ماكو ملف');
+  const cached=await offReadFile(row.id,kind).catch(()=>null);
+  if(cached?.blob&&(cached.path===path||!navigator.onLine))return cached.blob;
   const url=db.storage.from('files').getPublicUrl(path).data.publicUrl;
-  const res=await fetch(url);if(!res.ok)throw new Error('تعذّر تحميل الملف');
-  const blob=await res.blob();await offSaveFile(row.id,kind,blob,row.title);return blob;
+  let res;
+  try{res=await fetch(url);if(!res.ok)throw new Error('تعذّر تحميل الملف')}
+  catch(e){if(cached?.blob)return cached.blob;throw new Error('هذا الملف ما محفوظ على الجهاز، افتحه مرة وانت متصل بالنت')}
+  const blob=await res.blob();await offSaveFile(row.id,kind,blob,path).catch(()=>{});return blob;
 }
 async function offRegister(){
   if(!('serviceWorker' in navigator))return;
@@ -162,9 +166,10 @@ app.addEventListener('click',e=>{
   b.textContent=fav.includes(id)?'★':'☆';
 });
 const all=async()=>{
+  if(!navigator.onLine)return offCachedLectures().catch(()=>[]);
   try{
     const rows=await get(db.from('lectures').select('id,subject,title,created_at,position,published,file_path,summary_path,summary,views').order('id',{ascending:false}));
-    await offCacheLectures(rows);return rows;
+    await offCacheLectures(rows).catch(()=>{});return rows;
   }catch(e){const cached=await offCachedLectures();if(cached.length)return cached;throw e}
 };
 const live=async()=>(await all()).filter(l=>l.published);
@@ -222,7 +227,9 @@ async function render(){
       session?await admin(show):login(show);
     }else{
       const list=await live();
-      const exams=(await db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3)).data||[];
+      let exams=load('exams',[]);
+      if(navigator.onLine){const r=await db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3);if(r.data){exams=r.data;save('exams',exams)}}
+      exams=exams.filter(x=>new Date(x.at)>Date.now());
       const soon=exams.map(x=>{const h=(new Date(x.at)-Date.now())/36e5;return `<div class="card item pin"><span class="ico">⏳</span><a><b>${esc(x.title)}</b><span class="mu">${h<24?'باقي '+Math.ceil(h)+' ساعة':'باقي '+Math.ceil(h/24)+' يوم'}</span></a></div>`}).join('');
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
@@ -286,15 +293,11 @@ async function openViewer(id,kind){
     const f=db.storage.from('files'),url=f.getPublicUrl(path).data.publicUrl;
     $('vtitle').textContent=l.title+(kind==='s'?' - الملخص':'');
     $('vdown').href=url;
-    if(!lib){lib=await import(PDF+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([`import "${PDF}pdf.worker.min.mjs";`],{type:'text/javascript'}))}
+    if(!lib){lib=await import(PDF+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await (await fetch(PDF+'pdf.worker.min.mjs')).text()],{type:'text/javascript'}))}
     if(mine!==view)return;
-    const saved=await offReadFile(id,kind);
-    if(saved?.blob)task=lib.getDocument({data:new Uint8Array(await saved.blob.arrayBuffer())});
-    else{
-      const blob=await offFetchFile(l,kind);
-      if(mine!==view)return;
-      task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())});
-    }
+    const blob=await offFetchFile(l,kind);
+    if(mine!==view)return;
+    task=lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())});
     const d=await task.promise;
     if(mine!==view)return;
     doc=d;await layout();
@@ -619,13 +622,6 @@ addEventListener('hashchange',e=>{
   render();
 });
 render();
-</script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./service-worker.js');
-    });
-  }
 </script>
 </body>
 </html>
