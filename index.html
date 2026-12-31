@@ -239,7 +239,7 @@ async function render(){
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">نسخة 7</p></section><div class="tools"><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">نسخة 8</p></section><div class="tools"><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
       autoSync(list);
@@ -752,6 +752,69 @@ addEventListener('hashchange',e=>{
   render();
 });
 render();
+</script>
+<style>
+#ny{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 20%,#1d2a52,#070a16 75%);overflow:hidden;animation:nyfade .6s ease}
+#ny canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#nybox{position:relative;max-width:420px;max-height:100%;overflow:auto;text-align:center;color:#fff;background:#ffffff14;border:1px solid #ffd97a66;border-radius:24px;padding:22px 18px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:nyup .8s .2s cubic-bezier(.2,1.3,.4,1) both}
+#nybox h2{color:#ffd97a;margin:8px 0;font-size:24px}#nybox p{line-height:2;font-size:17px;margin:10px 0}
+#nybox .ic{font-size:44px;display:inline-block;animation:nyswing 2s ease-in-out infinite}
+#nybox button{display:block;width:100%;margin-top:10px;color:#fff;background:#ffffff1f}#nybox #nyclose{background:#ffd97a;color:#231a05;font-weight:800}
+@keyframes nyfade{from{opacity:0}}@keyframes nyup{from{opacity:0;transform:translateY(40px) scale(.9)}}@keyframes nyswing{50%{transform:rotate(12deg) scale(1.12)}}
+</style>
+<script>
+// New Year greeting: 1/1 and 1/2 (Baghdad time), gone from 1/3. Preview any time with ?ny=1
+(()=>{
+  const FROM=Date.parse('2027-01-01T00:00:00+03:00'),TO=Date.parse('2027-01-03T00:00:00+03:00');
+  function show(){
+    if(document.getElementById('ny'))return;
+    const el=document.createElement('div');el.id='ny';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+    el.innerHTML=`<canvas></canvas><div id="nybox"><span class="ic">🎄</span><h2>✨ سنة 2027 سعيدة ✨</h2><p>حبايب كَلبي وحياتي كل عام وانتو بخير وصحة وسلامة ويارب تكون سنة سعيدة عليكم وتحققون الي ببالكم وتصيرون احسن المهندسين وتفروحون بحياتكم وتتوفقون ب حياتكم وما يصيبكم اي ضر سواء هاي السنة او البعدها حبايب كَلبي ❤️</p><button id="nymusic">🎵 شغّل الموسيقى</button><button id="nyclose">دخول للموقع</button></div>`;
+    document.body.appendChild(el);
+    const cv=el.querySelector('canvas'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    let w,h,raf,last=0,parts=[];
+    const size=()=>{w=cv.width=innerWidth;h=cv.height=innerHeight};size();addEventListener('resize',size);
+    const snow=Array.from({length:60},()=>({x:Math.random()*w,y:Math.random()*h,r:1+Math.random()*2.5,v:.4+Math.random()}));
+    const boom=()=>{const x=w*(.15+Math.random()*.7),y=h*(.08+Math.random()*.35),c=`hsl(${Math.random()*360} 90% 65%)`;for(let i=0;i<48;i++){const a=i/48*6.283,s=1+Math.random()*3;parts.push({x,y,dx:Math.cos(a)*s,dy:Math.sin(a)*s,life:1,c})}};
+    const frame=t=>{
+      g.clearRect(0,0,w,h);
+      if(t-last>750){boom();last=t}
+      g.fillStyle='#fff';g.globalAlpha=.8;
+      for(const f of snow){f.y+=f.v;f.x+=Math.sin(f.y/30)*.4;if(f.y>h)f.y=-4;g.beginPath();g.arc(f.x,f.y,f.r,0,6.283);g.fill()}
+      parts=parts.filter(p=>(p.life-=.014)>0);
+      for(const p of parts){p.x+=p.dx;p.y+=p.dy;p.dy+=.035;p.dx*=.985;g.globalAlpha=p.life;g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,2.2,0,6.283);g.fill()}
+      g.globalAlpha=1;raf=requestAnimationFrame(frame);
+    };
+    if(!calm)raf=requestAnimationFrame(frame);
+    // "Jingle Bells" chorus (1857, public domain), synthesised so it also works offline
+    let audio,loop;
+    const E=659,F=698,G=784,C=523,D=587;
+    const TUNE=[[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],[F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2]];
+    const play=()=>{
+      let t=audio.currentTime+.05;
+      for(const [f,n] of TUNE){
+        const d=n*.22,o=audio.createOscillator(),v=audio.createGain();o.type='triangle';o.frequency.value=f;
+        v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.18,t+.02);v.gain.exponentialRampToValueAtTime(.001,t+d*.95);
+        o.connect(v);v.connect(audio.destination);o.start(t);o.stop(t+d);t+=d;
+      }
+      loop=setTimeout(play,(t-audio.currentTime+.6)*1000);
+    };
+    const stop=()=>{clearTimeout(loop);audio?.close();audio=null};
+    const btn=el.querySelector('#nymusic');
+    btn.onclick=()=>{
+      if(audio){stop();btn.textContent='🎵 شغّل الموسيقى';return}
+      try{audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();play();btn.textContent='🔇 وگف الموسيقى'}catch{btn.hidden=true}
+    };
+    el.querySelector('#nyclose').onclick=()=>{stop();cancelAnimationFrame(raf);removeEventListener('resize',size);el.remove()};
+  }
+  const now=Date.now();
+  if(new URLSearchParams(location.search).has('ny')||(now>=FROM&&now<TO))show();
+  else if(now<FROM){
+    // page already open at midnight, or resumed from the background
+    let done=false;const check=()=>{const t=Date.now();if(!done&&t>=FROM&&t<TO){done=true;show()}};
+    setInterval(check,1000);document.addEventListener('visibilitychange',check);
+  }
+})();
 </script>
 </body>
 </html>
