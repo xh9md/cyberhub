@@ -64,6 +64,12 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 .pg{margin:0 auto 8px;background:#fff;border-radius:8px;overflow:hidden}.pg canvas{width:100%;height:100%;display:block}
 #vmsg{text-align:center;padding:20px;direction:rtl;color:var(--mu)}
 .offline-box{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--glass)}.offline-box .prog{height:7px;margin:8px 0}.offline-status{font-size:12px;color:var(--mu);margin-top:5px}@media (prefers-reduced-motion:reduce){.enter>*,.blob{animation:none}}
+.new{font-style:normal;font-size:10px;font-weight:800;background:var(--ac);color:var(--on);border-radius:6px;padding:1px 6px}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.tools .card{margin:0;text-align:center;font-size:13px}
+.opt{display:block;width:100%;text-align:start;margin-bottom:6px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.opt.good{border-color:#5cc98a;background:#5cc98a33}.opt.bad{border-color:#e07a7a;background:#e07a7a33}button.opt:disabled{opacity:1}
+.flip{display:flex;flex-direction:column;justify-content:space-between;align-items:center;width:100%;min-height:200px;gap:12px;text-align:center}.flip b{font-size:18px}
+.pomo{text-align:center}.pomo .row{justify-content:center}#ptime{font-size:56px;font-weight:800;color:var(--ac)}
 </style>
 </head>
 <body>
@@ -73,7 +79,7 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
   <div style="display:flex;gap:8px"><button aria-label="دخول الأونر" title="دخول الأونر" onclick="location.hash='admin'">🔐</button>
     <button id="mode" aria-label="تبديل الوضع الفاتح والداكن">🌓</button></div>
 </header>
-<nav><div class="bar"><a href="#home" id="n-home">المواد</a><a href="#fav" id="n-fav">المفضلة</a><a href="#code" id="n-code">الكود</a><a href="#ai" id="n-ai">AI ✨</a></div></nav>
+<nav><div class="bar"><a href="#home" id="n-home">المواد</a><a href="#exam" id="n-exam">امتحانات</a><a href="#code" id="n-code">الكود</a><a href="#ai" id="n-ai">AI ✨</a></div></nav>
 <main id="app"></main>
 <footer>
   <div id="credit" class="card">
@@ -159,16 +165,10 @@ async function get(query){const {data,error}=await query;if(error)throw error;re
 
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let fav=load('fav',[]),read=load('read',[]),recent=load('recent',[]);
+let read=load('read',[]),recent=load('recent',[]);
 document.documentElement.classList.toggle('light',load('light',false));
 $('mode').onclick=()=>save('light',document.documentElement.classList.toggle('light'));
-const row=l=>{const s=S.find(x=>x[0]===l.subject);return `<div class="card item"><a href="#l/${l.id}"><b>${read.includes(l.id)?'✅ ':''}${esc(l.title)}</b><span class="mu">${s?s[1]+' '+s[2]:''} · ${date(l.created_at)}</span></a><button class="star" data-fav="${l.id}" aria-label="المفضلة">${fav.includes(l.id)?'★':'☆'}</button></div>`};
-app.addEventListener('click',e=>{
-  const b=e.target.closest('[data-fav]');if(!b)return;
-  const id=+b.dataset.fav;
-  fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];save('fav',fav);
-  b.textContent=fav.includes(id)?'★':'☆';
-});
+const row=l=>{const s=S.find(x=>x[0]===l.subject);return `<div class="card item"><a href="#l/${l.id}"><b>${newTag(l.id)}${read.includes(l.id)?'✅ ':''}${esc(l.title)}</b><span class="mu">${s?s[1]+' '+s[2]:''} · ${date(l.created_at)}</span></a></div>`};
 const all=async()=>{
   const cached=await net(offCachedLectures(),3000).catch(()=>[]);
   if(!navigator.onLine)return cached;
@@ -185,8 +185,8 @@ async function render(){
   closeViewer();
   const mine=++turn;
   const home=!page||page==='home';
-  const nav=['fav','code','ai'].includes(page)?page:page==='admin'?'':'home';
-  for(const n of ['home','fav','code','ai'])$('n-'+n).className=nav===n?'on':'';
+  const nav=['exam','code','ai'].includes(page)?page:page==='admin'?'':'home';
+  for(const n of ['home','exam','code','ai'])$('n-'+n).className=nav===n?'on':'';
   $('credit').hidden=!home;
   if(page!=='l')theme(page==='s'?arg:'');
   app.classList.remove('enter');
@@ -198,9 +198,14 @@ async function render(){
       const s=S.find(x=>x[0]===arg);if(!s){location.hash='home';return}
       const list=(await live()).filter(l=>l.subject===arg).sort((a,b)=>a.position-b.position||a.id-b.id);
       done(`<p><a class="mu" href="#home">→ رجوع للمواد</a></p><h2>${s[1]} ${s[2]}</h2>`+(list.map(row).join('')||'<p class="mu">بعد ماكو محاضرات بهاي المادة.</p>'));
-    }else if(page==='fav'){
-      const list=(await live()).filter(l=>fav.includes(l.id));
-      done('<h2>المفضلة</h2>'+(list.map(row).join('')||'<p class="mu">اضغط ☆ يم أي محاضرة حتى تنحفظ هنا.</p>'));
+    }else if(['exam','cards'].includes(page)){
+      const list=await live();
+      if(mine!==turn)return;
+      page==='exam'?examPage(done,list,+arg||0,mine):cardsPage(done,list,+arg||0);
+    }else if(page==='dict'){
+      dictPage(done);
+    }else if(page==='pomo'){
+      pomoPage(done);
     }else if(page==='l'){
       const l=await offGetLecture(+arg);
       if(mine!==turn)return;
@@ -211,8 +216,8 @@ async function render(){
       done(`<p><a class="mu" href="#s/${esc(l.subject)}">→ رجوع</a></p><h2>${esc(l.title)}</h2>
         ${(file(l.file_path,'f','الملف الأصلي')+file(l.summary_path,'s','ملخص المادة مترجم'))||'<p class="mu">ماكو ملف لهاي المحاضرة.</p>'}
         ${l.summary?`<div class="card text">${esc(l.summary)}</div>`:''}
-        <a class="btn main" href="#ai/${l.id}">✨ اسأل عن هالمحاضرة</a>
-        <div class="row"><button id="read"></button><button data-fav="${l.id}">${fav.includes(l.id)?'★':'☆'}</button><button id="share">🔗 مشاركة</button></div>`);
+        <div class="row"><a class="btn main" href="#ai/${l.id}">✨ اسأل عن هالمحاضرة</a><a class="btn" href="#exam/${l.id}">📝 امتحني</a><a class="btn" href="#cards/${l.id}">🃏 بطاقات</a></div>
+        <div class="row"><button id="read"></button><button id="share">🔗 مشاركة</button></div>`);
       const label=()=>$('read').textContent=read.includes(l.id)?'✅ قرأتها':'علّمها مقروءة';
       label();
       $('read').onclick=()=>{read=read.includes(l.id)?read.filter(x=>x!==l.id):[...read,l.id];save('read',read);label()};
@@ -232,41 +237,14 @@ async function render(){
       session?await admin(show):login(show);
     }else{
       const list=await live();
-      let exams=load('exams',[]);
-      if(navigator.onLine){const r=await net(db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3),2500).catch(()=>({}));if(r.data){exams=r.data;save('exams',exams)}}
-      exams=exams.filter(x=>new Date(x.at)>Date.now());
-      const soon=exams.map(x=>{const h=(new Date(x.at)-Date.now())/36e5;return `<div class="card item pin"><span class="ico">⏳</span><a><b>${esc(x.title)}</b><span class="mu">${h<24?'باقي '+Math.ceil(h)+' ساعة':'باقي '+Math.ceil(h/24)+' يوم'}</span></a></div>`}).join('');
+      const soon=await countdown();
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<section class="offline-box"><b>📚 مكتبة بدون إنترنت</b><p class="offline-status" id="offstatus">احفظ قائمة المحاضرات وملفاتها على هذا الجهاز حتى تفتحها بدون نت.</p><div class="prog" id="offbar" hidden><i style="width:0%"></i></div><button class="main" id="offsync">تجهيز المحتوى بدون إنترنت</button><p class="offline-status">نسخة 5</p></section><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">نسخة 6</p></section><div class="tools"><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a><a class="card" href="#pomo">⏱️ المؤقت</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
-      const syncBtn=$('offsync'),status=$('offstatus'),bar=$('offbar');
-      const updateOfflineStatus=async()=>{
-        try{
-          const cached=await offCachedLectures(),files=await offAll(OFF_FILES);
-          status.textContent=`محفوظ محلياً: ${cached.length} محاضرة، و${files.length} ملف.`;
-        }catch{status.textContent='التخزين المحلي غير متاح بهذا المتصفح.'}
-      };
-      updateOfflineStatus();
-      syncBtn.onclick=async()=>{
-        if(!navigator.onLine){status.textContent='اتصل بالإنترنت أولاً حتى تجهّز المكتبة.';return}
-        syncBtn.disabled=true;bar.hidden=false;status.textContent='جاري جلب قائمة المحاضرات...';
-        try{
-          const rows=await live();await offCacheLectures(rows);
-          const jobs=[];
-          for(const l of rows){if(l.file_path)jobs.push([l,'f']);if(l.summary_path)jobs.push([l,'s'])}
-          let doneCount=0,failed=0;
-          for(const [l,k] of jobs){
-            try{await offFetchFile(l,k)}catch(e){failed++;console.warn('Offline file download failed',l.id,k,e)}
-            doneCount++;bar.firstElementChild.style.width=(jobs.length?doneCount/jobs.length*100:100)+'%';
-            status.textContent=`جاري حفظ الملفات: ${doneCount} من ${jobs.length}`;
-          }
-          status.textContent=`اكتمل تجهيز القائمة والملفات. ${rows.length} محاضرة، ${jobs.length-failed} ملف محفوظ${failed?`، وتعذّر حفظ ${failed} ملف` : ''}.`;
-        }catch(e){status.textContent='تعذّر تجهيز المكتبة: '+(e.message||'خطأ غير معروف')}
-        finally{syncBtn.disabled=false;await updateOfflineStatus()}
-      };
+      autoSync(list);
       $('q').oninput=e=>{
         const q=e.target.value.trim().toLowerCase();
         $('main').hidden=!!q;$('found').hidden=!q;
@@ -275,6 +253,231 @@ async function render(){
       };
     }
   }catch(e){console.error(e);show('<div class="card">صار خطأ بالتحميل. تأكد من النت وحدّث الصفحة.<p class="mu" dir="ltr">'+esc(e.message)+'</p></div>')}
+}
+
+// ---------- Study tools: exams, flashcards, glossary, timer ----------
+const newTag=id=>load('seen-'+id,false)?'':'<em class="new">جديد</em> ';
+const pickHTML=()=>`<p class="mu">المادة</p><select id="ps"><option value="">اختار المادة</option>${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select><p class="mu">المحاضرة</p><select id="pl"></select>`;
+function bindPick(list,id,onPick){
+  const fill=sel=>{
+    const subject=$('ps').value,own=list.filter(l=>l.subject===subject).sort((a,b)=>a.position-b.position||a.id-b.id);
+    $('pl').innerHTML=`<option value="0">${!subject?'اختار المادة أول':own.length?'اختار المحاضرة':'ماكو محاضرات بعد'}</option>`+own.map(l=>`<option value="${l.id}" ${l.id===sel?'selected':''}>${esc(l.title)}</option>`).join('');
+    $('pl').disabled=!own.length;
+  };
+  $('ps').value=list.find(l=>l.id===id)?.subject||'';fill(id);
+  $('ps').onchange=()=>{fill(0);onPick(0)};
+  $('pl').onchange=e=>onPick(+e.target.value);
+}
+async function askJSON(lecture,prompt){
+  if(!navigator.onLine)throw new Error('التوليد يحتاج نت.');
+  const res=await net(fetch(URL_+'/functions/v1/ai',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({lecture,client:me,messages:[{role:'user',text:prompt}]})}),90000);
+  const r=await res.json().catch(()=>({}));
+  if(!res.ok||!r.text)throw new Error(r.error||'صار خطأ بالمساعد.');
+  try{const data=JSON.parse(r.text.slice(r.text.indexOf('['),r.text.lastIndexOf(']')+1));if(Array.isArray(data))return data}catch{}
+  throw new Error('الجواب رجع مو مرتب، اضغط مرة ثانية.');
+}
+const TYPES={mix:'مشكّل',tf:'صح وخطأ',mcq:'اختيارات MCQ',qa:'سؤال وجواب Q&A'};
+function examPrompt(type,n){
+  const want=type==='mix'?'a mix of the types tf, mcq and qa':`type ${type} only`;
+  return `Write ${n} exam questions from the attached lecture, ${want}. Return ONLY a JSON array, no other text. Items:
+{"type":"tf","q":"statement","answer":true,"why":"short reason"}
+{"type":"mcq","q":"question","options":["a","b","c","d"],"answer":0,"why":"short reason"}  (answer is the index of the correct option)
+{"type":"qa","q":"question","answer":"short model answer"}
+Use the language of the lecture for the questions, and simple Arabic for "why". For programming or math keep code and symbols as they are.`;
+}
+const validQ=x=>x&&typeof x.q==='string'&&((x.type==='tf'&&typeof x.answer==='boolean')||(x.type==='mcq'&&Array.isArray(x.options)&&x.options.length>1&&Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length)||(x.type==='qa'&&typeof x.answer==='string'));
+let exam={lecture:0,type:'mix',n:5,qs:[],busy:false};
+async function examPage(done,list,id,mine){
+  if(id&&id!==exam.lecture&&!exam.busy)exam={...exam,lecture:id,qs:[]};
+  if(!done(`<h2>📝 الامتحانات</h2><div id="soon"></div>${pickHTML()}
+    <p class="mu">نوع الأسئلة</p><select id="pt">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+    <p class="mu">العدد</p><select id="pn"><option>5</option><option>10</option></select>
+    <button class="main" id="gen">✨ ولّد الأسئلة</button><p class="mu" id="emsg"></p><div id="qs"></div>`))return;
+  countdown().then(h=>{if(mine===turn&&$('soon'))$('soon').innerHTML=h});
+  $('pt').value=exam.type;$('pn').value=exam.n;
+  $('pt').onchange=e=>exam.type=e.target.value;$('pn').onchange=e=>exam.n=+e.target.value;
+  bindPick(list,exam.lecture,v=>{exam.lecture=v;exam.qs=[];$('emsg').textContent='';drawExam()});
+  const busy=()=>{if($('gen')){$('gen').disabled=exam.busy;if(exam.busy)$('emsg').textContent='جاري توليد الأسئلة...'}};
+  $('gen').onclick=async()=>{
+    if(!exam.lecture){$('emsg').textContent='اختار المادة والمحاضرة أول.';return}
+    const mineEx=exam;mineEx.busy=true;mineEx.qs=[];busy();drawExam();
+    let msg='';
+    try{
+      const qs=(await askJSON(mineEx.lecture,examPrompt(mineEx.type,mineEx.n))).filter(validQ);
+      if(!qs.length)throw new Error('ما طلعت أسئلة، جرب مرة ثانية.');
+      mineEx.qs=qs;
+    }catch(e){msg=e instanceof TypeError?'النت مقطوع أو المساعد ما يجاوب.':e.message}
+    mineEx.busy=false;
+    if($('gen')&&exam===mineEx){busy();$('emsg').textContent=msg;drawExam()}
+  };
+  busy();drawExam();
+}
+function drawExam(){
+  const box=$('qs');if(!box)return;
+  const qs=exam.qs;
+  if(!qs.length){box.innerHTML='';return}
+  const answered=qs.filter(x=>x.ok!==undefined).length,right=qs.filter(x=>x.ok).length,wrong=answered-right;
+  box.innerHTML=qs.map((x,i)=>{
+    const locked=x.ok!==undefined;
+    const opt=(label,val)=>`<button class="opt ${locked&&val===x.answer?'good':locked&&val===x.pick?'bad':''}" data-q="${i}" data-v="${val}" ${locked?'disabled':''} dir="auto">${esc(label)}</button>`;
+    let body='';
+    if(x.type==='tf')body=opt('✔️ صح',true)+opt('✖️ خطأ',false);
+    else if(x.type==='mcq')body=x.options.map((o,k)=>opt(o,k)).join('');
+    else body=`<textarea data-t="${i}" placeholder="اكتب جوابك (اختياري)" dir="auto">${esc(x.mineText||'')}</textarea>`+(x.shown?`<div class="text good opt" dir="auto">${esc(x.answer)}</div>${locked?'':`<div class="row"><button data-q="${i}" data-self="1">جوابي صح</button><button data-q="${i}" data-self="0">جوابي غلط</button></div>`}`:`<button data-q="${i}" data-show="1">أظهر الجواب النموذجي</button>`);
+    return `<div class="card"><p class="mu">سؤال ${i+1}</p><p class="text" dir="auto"><b>${esc(x.q)}</b></p>${body}${locked?`<p>${x.ok?'✅ صح':'❌ غلط'}</p>${x.why?`<p class="mu text" dir="auto">${esc(x.why)}</p>`:''}`:''}</div>`;
+  }).join('')+(answered===qs.length?`<div class="card pin"><b>درجتك: ${right} من ${qs.length}</b>${wrong?`<div class="row"><button class="main" id="retry">راجع أخطائي (${wrong})</button></div>`:'<p>عاشت ايدك 🎉</p>'}</div>`:`<p class="mu">جاوبت ${answered} من ${qs.length}</p>`);
+  box.querySelectorAll('[data-t]').forEach(t=>t.oninput=()=>qs[t.dataset.t].mineText=t.value);
+  box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{
+    const x=qs[b.dataset.q];
+    if(b.dataset.show)x.shown=true;
+    else if(b.dataset.self!==undefined)x.ok=b.dataset.self==='1';
+    else{x.pick=x.type==='tf'?b.dataset.v==='true':+b.dataset.v;x.ok=x.pick===x.answer}
+    drawExam();
+  });
+  if($('retry'))$('retry').onclick=()=>{exam.qs=qs.filter(x=>!x.ok).map(({ok,pick,shown,mineText,...q})=>q);drawExam();box.scrollIntoView()};
+}
+let cardLecture=0;
+function cardsPage(done,list,id){
+  if(id)cardLecture=id;
+  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>🃏 بطاقات المراجعة</h2>${pickHTML()}<button class="main" id="gen">✨ ولّد البطاقات</button><p class="mu" id="cmsg"></p><div id="cbox"></div>`))return;
+  let i=0,back=false;
+  const draw=()=>{
+    const cards=load('cards-'+cardLecture,[]),box=$('cbox');if(!box)return;
+    $('gen').textContent=cards.length?'✨ ولّد بطاقات جديدة':'✨ ولّد البطاقات';
+    if(!cards.length){box.innerHTML='';return}
+    box.innerHTML=`<button class="card flip" id="card" dir="auto"><span class="mu">${back?'التعريف':'المصطلح'} · ${i+1}/${cards.length}</span><b>${esc(back?cards[i].def:cards[i].term)}</b><span class="mu">اضغط حتى تقلبها</span></button><div class="row"><button id="prev">السابقة</button><button id="next">التالية</button></div>`;
+    $('card').onclick=()=>{back=!back;draw()};
+    $('prev').onclick=()=>{i=(i+cards.length-1)%cards.length;back=false;draw()};
+    $('next').onclick=()=>{i=(i+1)%cards.length;back=false;draw()};
+  };
+  bindPick(list,cardLecture,v=>{cardLecture=v;i=0;back=false;$('cmsg').textContent='';draw()});
+  $('gen').onclick=async()=>{
+    const want=cardLecture,btn=$('gen'),msg=$('cmsg');
+    if(!want){msg.textContent='اختار المادة والمحاضرة أول.';return}
+    btn.disabled=true;msg.textContent='جاري توليد البطاقات...';
+    try{
+      const cards=(await askJSON(want,'Make 10 flashcards from the attached lecture. Return ONLY a JSON array of {"term":"key term or short question","def":"short definition in simple Arabic"}. Keep technical terms in English.')).filter(c=>c&&c.term&&c.def);
+      if(!cards.length)throw new Error('ما طلعت بطاقات، جرب مرة ثانية.');
+      save('cards-'+want,cards);if(want===cardLecture){i=0;back=false}msg.textContent='';draw();
+    }catch(e){msg.textContent=e instanceof TypeError?'النت مقطوع أو المساعد ما يجاوب.':e.message}
+    btn.disabled=false;
+  };
+  draw();
+}
+const TERMS=`Confidentiality|السرية|المعلومة ما يشوفها إلا المخوّل.
+Integrity|السلامة|البيانات ما تتغير بدون تخويل.
+Availability|التوافر|الخدمة موجودة وقت الحاجة.
+CIA Triad|ثالوث الأمن|السرية والسلامة والتوافر.
+Authentication|المصادقة|التأكد من هوية المستخدم.
+Authorization|التخويل|تحديد شنو مسموح للمستخدم يسوي.
+Accounting|المحاسبة|تسجيل شنو سوى المستخدم ومتى.
+Non-repudiation|عدم الإنكار|ما يگدر المرسل ينكر إنه أرسل.
+Asset|الأصل|أي شي له قيمة ولازم ينحمي.
+Threat|التهديد|خطر محتمل يأذي الأصل.
+Vulnerability|الثغرة|نقطة ضعف يمكن تنستغل.
+Exploit|الاستغلال|طريقة أو كود يستفاد من ثغرة.
+Risk|المخاطرة|احتمال الضرر ومقدار تأثيره.
+Attack Surface|سطح الهجوم|كل النقاط اللي يمكن يدخل منها المهاجم.
+Malware|البرمجيات الخبيثة|أي برنامج مصمم للأذى.
+Virus|الفيروس|كود خبيث يلتصق بملف وينتشر من ينفتح.
+Worm|الدودة|تنتشر وحدها بالشبكة بدون تدخل المستخدم.
+Trojan|حصان طروادة|برنامج يبين مفيد وبداخله أذى.
+Ransomware|برمجيات الفدية|تشفر الملفات وتطلب فلوس.
+Spyware|برامج التجسس|تجمع معلوماتك بدون علمك.
+Keylogger|مسجل المفاتيح|يسجل كل شي تكتبه.
+Rootkit|روتكت|يخفي وجود المهاجم داخل النظام.
+Botnet|شبكة البوتات|أجهزة مصابة يتحكم بيها مهاجم.
+Phishing|التصيد|رسالة مزيفة حتى تنطي معلوماتك.
+Social Engineering|الهندسة الاجتماعية|خداع الناس بدل اختراق الأجهزة.
+DoS / DDoS|حجب الخدمة|إغراق الخدمة بالطلبات حتى توگف، وDDoS من أجهزة هواي.
+Man-in-the-Middle|رجل بالمنتصف|مهاجم يتوسط بين طرفين ويقرا أو يغير.
+Brute Force|القوة الغاشمة|تجربة كلمات مرور هواي لحد ما تصيب.
+SQL Injection|حقن SQL|إدخال يغير استعلام قاعدة البيانات.
+XSS|حقن السكربت|كود يشتغل بمتصفح زائر الموقع.
+Zero-day|ثغرة يوم الصفر|ثغرة ما إلها ترقيع بعد.
+Patch|الترقيع|تحديث يسد ثغرة أو خطأ.
+Encryption|التشفير|تحويل البيانات لشكل ما ينقرا بدون مفتاح.
+Decryption|فك التشفير|إرجاع البيانات المشفرة لأصلها.
+Symmetric Encryption|التشفير المتناظر|نفس المفتاح للتشفير وفكه، مثل AES.
+Asymmetric Encryption|التشفير غير المتناظر|مفتاح عام ومفتاح خاص، مثل RSA.
+Hashing|التجزئة|بصمة ثابتة الطول ما ترجع لأصلها.
+Salt|الملح|قيمة عشوائية تنضاف لكلمة المرور قبل التجزئة.
+Digital Signature|التوقيع الرقمي|يثبت المرسل وإن الرسالة ما تغيرت.
+Certificate|الشهادة الرقمية|تربط المفتاح العام بهوية صاحبه.
+PKI|البنية التحتية للمفاتيح|نظام إصدار الشهادات وإدارتها.
+MFA|المصادقة المتعددة|أكثر من دليل للدخول، مثل باسورد ورمز.
+Firewall|الجدار الناري|يسمح أو يمنع مرور الشبكة حسب قواعد.
+IDS / IPS|كشف ومنع التسلل|IDS ينبه، وIPS يمنع هم.
+VPN|الشبكة الخاصة الافتراضية|نفق مشفر عبر الإنترنت.
+Proxy|الوكيل|وسيط يمرر الطلبات نيابة عنك.
+DMZ|المنطقة المعزولة|شبكة وسطية للخوادم العامة.
+IP Address|عنوان IP|عنوان الجهاز بالشبكة.
+MAC Address|عنوان MAC|عنوان كارت الشبكة المادي.
+Port|المنفذ|رقم يحدد الخدمة على الجهاز.
+DNS|نظام أسماء النطاقات|يحول اسم الموقع إلى IP.
+HTTPS / TLS|الاتصال المشفر|تشفير البيانات بين المتصفح والموقع.
+Protocol|البروتوكول|قواعد التخاطب بين الأجهزة.
+Least Privilege|أقل صلاحية|كل واحد ياخذ بس اللي يحتاجه.
+Defense in Depth|الدفاع متعدد الطبقات|أكثر من طبقة حماية.
+Backup|النسخ الاحتياطي|نسخة من البيانات للاسترجاع.
+Log|السجل|تدوين أحداث النظام.
+Incident Response|الاستجابة للحوادث|خطوات التعامل مع هجوم صار.
+Penetration Testing|اختبار الاختراق|فحص مصرّح به لكشف الثغرات.
+Sandbox|صندوق الرمل|بيئة معزولة لتشغيل شي مشكوك بيه.`.split('\n').map(x=>x.split('|'));
+function dictPage(done){
+  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>📖 قاموس المصطلحات</h2><input id="dq" type="search" placeholder="ابحث بالعربي أو الإنكليزي..." aria-label="بحث"><div id="dl"></div>`))return;
+  const draw=()=>{const q=$('dq').value.trim().toLowerCase();$('dl').innerHTML=TERMS.filter(t=>t.join(' ').toLowerCase().includes(q)).map(t=>`<div class="card"><b dir="ltr" style="display:block">${esc(t[0])}</b><b>${esc(t[1])}</b><p class="mu">${esc(t[2])}</p></div>`).join('')||'<p class="mu">ماكو نتائج.</p>'};
+  $('dq').oninput=draw;draw();
+}
+const MODES={study:['دراسة',25*60],rest:['راحة',5*60]};
+let pomo=load('pomo',{mode:'study',left:25*60,end:0,count:0}),pomoTick=0,audio;
+function beep(){try{const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start();o.stop(audio.currentTime+.6)}catch{}}
+function pomoStep(){
+  if(pomo.end){
+    pomo.left=Math.max(0,Math.round((pomo.end-Date.now())/1000));
+    if(!pomo.left){
+      if(pomo.mode==='study')pomo.count++;
+      pomo.mode=pomo.mode==='study'?'rest':'study';pomo.left=MODES[pomo.mode][1];pomo.end=0;save('pomo',pomo);beep();
+    }
+  }
+  if(!pomo.end){clearInterval(pomoTick);pomoTick=0}
+  if($('ptime')){
+    $('ptime').textContent=String(Math.floor(pomo.left/60)).padStart(2,'0')+':'+String(pomo.left%60).padStart(2,'0');
+    $('pmode').textContent=MODES[pomo.mode][0];$('pgo').textContent=pomo.end?'إيقاف مؤقت':'ابدأ';
+    $('pcount').textContent='جولات خلصتها: '+pomo.count;
+  }
+}
+function pomoPage(done){
+  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>⏱️ مؤقت الدراسة</h2><div class="card pomo"><p id="pmode"></p><p id="ptime" dir="ltr"></p><div class="row"><button class="main" id="pgo"></button><button id="preset">تصفير</button></div><p class="mu" id="pcount"></p></div><p class="mu">25 دقيقة دراسة و5 راحة. خلي التطبيق مفتوح حتى تسمع التنبيه.</p>`))return;
+  $('pgo').onclick=()=>{
+    try{audio??=new AudioContext();audio.resume()}catch{}
+    if(pomo.end){pomo.left=Math.max(1,Math.round((pomo.end-Date.now())/1000));pomo.end=0}
+    else pomo.end=Date.now()+pomo.left*1000;
+    save('pomo',pomo);if(pomo.end&&!pomoTick)pomoTick=setInterval(pomoStep,500);pomoStep();
+  };
+  $('preset').onclick=()=>{pomo={mode:'study',left:MODES.study[1],end:0,count:0};save('pomo',pomo);pomoStep()};
+  if(pomo.end&&!pomoTick)pomoTick=setInterval(pomoStep,500);
+  pomoStep();
+}
+async function countdown(){
+  let exams=load('exams',[]);
+  if(navigator.onLine){const r=await net(db.from('exams').select('*').gte('at',new Date().toISOString()).order('at').limit(3),2500).catch(()=>({}));if(r.data){exams=r.data;save('exams',exams)}}
+  return exams.filter(x=>new Date(x.at)>Date.now()).map(x=>{const h=(new Date(x.at)-Date.now())/36e5;return `<div class="card item pin"><span class="ico">⏳</span><a><b>${esc(x.title)}</b><span class="mu">${h<24?'باقي '+Math.ceil(h)+' ساعة':'باقي '+Math.ceil(h/24)+' يوم'}</span></a></div>`}).join('');
+}
+// save every new lecture file for offline use, in the background
+let syncing=false;
+async function autoSync(rows){
+  const say=t=>{if($('offstatus'))$('offstatus').textContent=t};
+  const jobs=[];for(const l of rows){if(l.file_path)jobs.push([l,'f']);if(l.summary_path)jobs.push([l,'s'])}
+  const count=async()=>{let n=0;for(const [l,k] of jobs)if(await offReadFile(l.id,k).catch(()=>null))n++;return n};
+  if(!navigator.onLine||syncing){say(`${syncing?'جاري الحفظ...':'بدون نت.'} محفوظ على الجهاز: ${await count()} من ${jobs.length} ملف.`);return}
+  syncing=true;let n=0,failed=0;
+  for(const [l,k] of jobs){
+    say(`جاري حفظ الملفات: ${++n} من ${jobs.length}`);
+    try{await offFetchFile(l,k)}catch(e){failed++;console.warn(e)}
+  }
+  syncing=false;
+  say(failed?`محفوظ ${await count()} من ${jobs.length} ملف، والباقي ينحفظ بالمرة الجاية.`:`✅ كلشي محفوظ (${jobs.length} ملف) ويفتح بدون نت.`);
 }
 
 // ---------- PDF viewer ----------
