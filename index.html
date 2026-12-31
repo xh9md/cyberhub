@@ -70,7 +70,8 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 <div class="blob a"></div><div class="blob b"></div>
 <header>
   <div><a class="brand" href="#home">🛡️ سايبر <span>هَب</span></a><p class="mu">قسم هندسة الأمن السيبراني</p></div>
-  <button id="mode" aria-label="تبديل الوضع الفاتح والداكن">🌓</button>
+  <div style="display:flex;gap:8px"><button aria-label="دخول الأونر" title="دخول الأونر" onclick="location.hash='admin'">🔐</button>
+    <button id="mode" aria-label="تبديل الوضع الفاتح والداكن">🌓</button></div>
 </header>
 <nav><div class="bar"><a href="#home" id="n-home">المواد</a><a href="#fav" id="n-fav">المفضلة</a><a href="#code" id="n-code">الكود</a><a href="#ai" id="n-ai">AI ✨</a></div></nav>
 <main id="app"></main>
@@ -238,7 +239,7 @@ async function render(){
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<section class="offline-box"><b>📚 مكتبة بدون إنترنت</b><p class="offline-status" id="offstatus">احفظ قائمة المحاضرات وملفاتها على هذا الجهاز حتى تفتحها بدون نت.</p><div class="prog" id="offbar" hidden><i style="width:0%"></i></div><button class="main" id="offsync">تجهيز المحتوى بدون إنترنت</button><p class="offline-status">نسخة 4</p></section><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`<section class="offline-box"><b>📚 مكتبة بدون إنترنت</b><p class="offline-status" id="offstatus">احفظ قائمة المحاضرات وملفاتها على هذا الجهاز حتى تفتحها بدون نت.</p><div class="prog" id="offbar" hidden><i style="width:0%"></i></div><button class="main" id="offsync">تجهيز المحتوى بدون إنترنت</button><p class="offline-status">نسخة 5</p></section><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
       const syncBtn=$('offsync'),status=$('offstatus'),bar=$('offbar');
