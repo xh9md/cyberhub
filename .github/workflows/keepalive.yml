@@ -7,4 +7,5 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS "https://dyfjggylufwtuqbwkzpk.supabase.co/rest/v1/lectures?select=id&limit=1" -H "apikey: sb_publishable_lxTdPtD8x490NWK2SXaIYw_vy7eSlEg"
+      - run: |
+          curl -fsS "https://dyfjggylufwtuqbwkzpk.supabase.co/rest/v1/lectures?select=id&limit=1" -H "apikey: sb_publishable_lxTdPtD8x490NWK2SXaIYw_vy7eSlEg"
