@@ -70,6 +70,7 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 .opt.good{border-color:#5cc98a;background:#5cc98a33}.opt.bad{border-color:#e07a7a;background:#e07a7a33}button.opt:disabled{opacity:1}
 .flip{display:flex;flex-direction:column;justify-content:space-between;align-items:center;width:100%;min-height:200px;gap:12px;text-align:center}.flip b{font-size:18px}
 .term p{margin:2px 0}.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:8px;padding:1px 7px;margin-inline-start:6px}
+#insta{display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;text-decoration:none;border:0;background:linear-gradient(135deg,#5b3fa8,#b23a78 60%,#c4683f)}#insta[hidden]{display:none}#insta .mu{color:#ffffffd0}
 </style>
 </head>
 <body>
@@ -82,6 +83,7 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 <nav><div class="bar"><a href="#home" id="n-home">المواد</a><a href="#exam" id="n-exam">امتحانات</a><a href="#code" id="n-code">الكود</a><a href="#ai" id="n-ai">AI ✨</a></div></nav>
 <main id="app"></main>
 <footer>
+  <a id="insta" class="card" href="https://www.instagram.com/cybervibes.stage1/" target="_blank" rel="noopener"><span class="ico">📸</span><b>حساب القسم على الانستغرام</b><span class="mu">أخبارنا وأجواءنا وكل جديد، تابعونا 💜</span><bdi dir="ltr">@cybervibes.stage1</bdi></a>
   <div id="credit" class="card">
     <p><b>برمجة وتطوير: أحمد علي</b> 💻</p>
     <a class="btn" style="margin-top:6px" href="https://t.me/xxh9md" target="_blank" rel="noopener">✈️ تلكرام <bdi dir="ltr">@xxh9md</bdi></a>
@@ -89,6 +91,7 @@ dialog{margin:auto;width:min(92vw,520px);max-height:85vh;overflow:auto;color:var
 </footer>
 <div id="viewer" hidden>
   <div id="vbar"><button id="vclose">✕</button><b id="vtitle"></b><button id="vout" aria-label="تصغير">−</button><button id="vin" aria-label="تكبير">+</button><a class="btn" id="vdown">⬇️</a></div>
+  <a id="vnative" class="mu" target="_blank" rel="noopener" style="text-align:center;padding:2px" hidden>الكتابة ما تبين؟ افتح بعارض الجهاز</a>
   <div id="vpages"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -187,7 +190,7 @@ async function render(){
   const home=!page||page==='home';
   const nav=['exam','code','ai'].includes(page)?page:page==='admin'?'':'home';
   for(const n of ['home','exam','code','ai'])$('n-'+n).className=nav===n?'on':'';
-  $('credit').hidden=!home;
+  $('credit').hidden=$('insta').hidden=!home;
   if(page!=='l')theme(page==='s'?arg:'');
   app.classList.remove('enter');
   const show=html=>{if(mine!==turn)return false;app.innerHTML=html;return true};
@@ -202,6 +205,10 @@ async function render(){
       const list=await live();
       if(mine!==turn)return;
       page==='exam'?examPage(done,list,+arg||0,mine):cardsPage(done,list,+arg||0);
+    }else if(page==='week'){
+      weekPage(done);
+    }else if(page==='grades'){
+      gradesPage(done);
     }else if(page==='dict'){
       dictPage(done);
     }else if(page==='l'){
@@ -215,7 +222,8 @@ async function render(){
         ${(file(l.file_path,'f','الملف الأصلي')+file(l.summary_path,'s','ملخص المادة مترجم'))||'<p class="mu">ماكو ملف لهاي المحاضرة.</p>'}
         ${l.summary?`<div class="card text">${esc(l.summary)}</div>`:''}
         <div class="row"><a class="btn main" href="#ai/${l.id}">✨ اسأل عن هالمحاضرة</a><a class="btn" href="#exam/${l.id}">📝 امتحني</a><a class="btn" href="#cards/${l.id}">🃏 بطاقات</a></div>
-        <div class="row"><button id="read"></button><button id="share">🔗 مشاركة</button></div>`);
+        <div class="row"><button id="read"></button><button id="share">🔗 مشاركة</button><a class="btn" target="_blank" rel="noopener" href="https://t.me/xxh9md?text=${encodeURIComponent('أكو خطأ بمحاضرة: '+l.title+'\n'+location.href+'\nالخطأ: ')}">🐞 بلّغ عن خطأ</a></div><button id="tbtn">📖 مصطلحات المحاضرة</button><div id="terms"></div>`);
+      $('tbtn').onclick=()=>lectureTerms(l);
       const label=()=>$('read').textContent=read.includes(l.id)?'✅ قرأتها':'علّمها مقروءة';
       label();
       $('read').onclick=()=>{read=read.includes(l.id)?read.filter(x=>x!==l.id):[...read,l.id];save('read',read);label()};
@@ -239,10 +247,11 @@ async function render(){
       const tiles=S.map(x=>{const own=list.filter(l=>l.subject===x[0]),n=own.filter(l=>read.includes(l.id)).length;
         return `<a class="card tile tint" style="--c:${C[x[0]][0]}" href="#s/${x[0]}"><span class="ico">${x[1]}</span><span style="flex:1"><b>${x[2]}</b><br><span class="mu">${own.length?`قرأت ${n} من ${own.length}`:'بعد ماكو'}</span><div class="prog"><i style="width:${own.length?n/own.length*100:0}%"></i></div></span></a>`}).join('');
       const last=recent.map(id=>list.find(l=>l.id===id)).filter(Boolean);
-      if(!done(`<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">نسخة 8</p></section><div class="tools"><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
+      if(!done(`${installGuide()}<section class="offline-box"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p><p class="offline-status">الإصدار v2.3</p></section><div class="tools"><a class="card" href="#week">🗓️ الجدول</a><a class="card" href="#grades">📒 درجاتي</a><a class="card" href="#cards">🃏 البطاقات</a><a class="card" href="#dict">📖 القاموس</a></div><input id="q" type="search" placeholder="ابحث عن مادة أو محاضرة..." aria-label="بحث"><div id="found" hidden></div><div id="main">${soon}<div class="grid">${tiles}</div>
         ${list.length?'<h3>🆕 آخر المحاضرات المضافة</h3>'+list.slice(0,3).map(row).join(''):''}
         ${last.length?'<h3>🕘 آخر ما فتحت</h3>'+last.map(row).join(''):''}</div>`))return;
       autoSync(list);
+      if($('noinstall'))$('noinstall').onclick=()=>{save('noinstall',true);$('install').remove()};
       $('q').oninput=e=>{
         const q=e.target.value.trim().toLowerCase();
         $('main').hidden=!!q;$('found').hidden=!q;
@@ -290,7 +299,7 @@ async function examPage(done,list,id,mine){
   if(!done(`<h2>📝 الامتحانات</h2><div id="soon"></div>${pickHTML()}
     <p class="mu">نوع الأسئلة</p><select id="pt">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
     <p class="mu">العدد</p><select id="pn">${[5,10,15,20,25,30,35,40,45,50].map(n=>`<option>${n}</option>`).join('')}</select>
-    <button class="main" id="gen">✨ ولّد الأسئلة</button><p class="mu" id="emsg"></p><div id="qs"></div>`))return;
+    <button class="main" id="gen">✨ ولّد الأسئلة</button><p class="mu" id="emsg"></p><div id="qs"></div><div id="saved"></div>`))return;
   countdown().then(h=>{if(mine===turn&&$('soon'))$('soon').innerHTML=h});
   $('pt').value=exam.type;$('pn').value=exam.n;
   $('pt').onchange=e=>exam.type=e.target.value;$('pn').onchange=e=>exam.n=+e.target.value;
@@ -303,13 +312,13 @@ async function examPage(done,list,id,mine){
     try{
       const qs=(await askJSON(mineEx.lecture,examPrompt(mineEx.type,mineEx.n))).filter(validQ);
       if(!qs.length)throw new Error('ما طلعت أسئلة، جرب مرة ثانية.');
-      mineEx.qs=qs.slice(0,mineEx.n);
+      mineEx.qs=qs.slice(0,mineEx.n);keepExam(mineEx.lecture,mineEx.type,mineEx.qs);
       if(qs.length<mineEx.n)msg=`طلعت ${qs.length} من ${mineEx.n} سؤال.`;
     }catch(e){msg=e instanceof TypeError?'النت مقطوع أو المساعد ما يجاوب.':e.message}
     mineEx.busy=false;
-    if($('gen')&&exam===mineEx){busy();$('emsg').textContent=msg;drawExam()}
+    if($('gen')&&exam===mineEx){busy();$('emsg').textContent=msg;drawExam();drawSaved(list)}
   };
-  busy();drawExam();
+  busy();drawExam();drawSaved(list);
 }
 function drawExam(){
   const box=$('qs');if(!box)return;
@@ -402,6 +411,148 @@ async function autoSync(rows){
   say(failed?`محفوظ ${await count()} من ${jobs.length} ملف، والباقي ينحفظ بالمرة الجاية.`:`✅ كلشي محفوظ (${jobs.length} ملف) ويفتح بدون نت.`);
 }
 
+// ---------- Weekly timetable ----------
+const DAYS={6:'السبت',0:'الأحد',1:'الاثنين',2:'الثلاثاء',3:'الأربعاء'};
+const SLOTS=[['8:30 - 10:30',510,630],['10:30 - 12:30',630,750],['12:30 - 2:30',750,870]];
+const H='ابن سينا';
+// WEEK[group][day] = [slot, [[subject, room], ...]]
+const WEEK={
+  A:{6:[[0,[['cyber',H]]],[1,[['comp',H]]]],0:[[0,[['en',H]]],[1,[['circ','CT.4']]]],1:[[0,[['prog','CT.4']]]],3:[[1,[['math','CT.2']]]]},
+  B:{6:[[0,[['comp',H]]],[1,[['cyber',H]]]],0:[[0,[['circ','CT.5']]],[1,[['en','CT.6']]]],1:[[1,[['prog','CT.5']]]],3:[[0,[['math','CT.1']]]]},
+  C:{6:[[2,[['cyber',H],['comp',H]]]],0:[[2,[['circ','CT.4'],['en','CT.4']]]],1:[[2,[['prog','CT.6']]]],3:[[2,[['math','CT.3']]]]}
+};
+function weekPage(done){
+  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>🗓️ الجدول الأسبوعي</h2><div class="row">${[['A','المجموعة A'],['B','المجموعة B'],['C','C مسائي']].map(g=>`<button data-g="${g[0]}">${g[1]}</button>`).join('')}</div><div id="wk"></div>`))return;
+  const draw=()=>{
+    const g=load('group','A'),now=new Date(),mins=now.getHours()*60+now.getMinutes();
+    app.querySelectorAll('[data-g]').forEach(b=>b.className=b.dataset.g===g?'main':'');
+    $('wk').innerHTML=[6,0,1,2,3].map(d=>{
+      const today=now.getDay()===d,list=WEEK[g][d]||[];
+      return `<h3>${DAYS[d]}${today?' <span class="tag">اليوم</span>':''}</h3>`+(list.map(([k,subs])=>{
+        const [label,from,to]=SLOTS[k],live=today&&mins>=from&&mins<to;
+        return subs.map(([id,room])=>{const s=S.find(x=>x[0]===id);return `<a class="card item tint ${live?'pin':''}" style="--c:${C[id][0]}" href="#s/${id}"><span class="ico">${s[1]}</span><span><b>${s[2]}</b><span class="mu"><bdi dir="ltr">${label}</bdi> · القاعة <bdi dir="ltr">${room}</bdi>${live?' · هسه 🔴':''}</span></span></a>`}).join('');
+      }).join('')||'<p class="mu">ماكو محاضرات 🎉</p>');
+    }).join('');
+  };
+  app.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{save('group',b.dataset.g);draw()});
+  draw();
+}
+// ---------- My grades (this device only) ----------
+const KINDS=['كوز','ميد','عملي','واجب','نشاط','نهائي','أخرى'];
+let gradeSub='';
+function deviceId(){
+  let id=load('device','');
+  if(!id){const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');id=`${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;save('device',id)}
+  return id;
+}
+let gradeQueue=Promise.resolve();
+// sends this device's whole list to the owner; one at a time so the newest wins
+function sendGrades(){
+  const say=t=>{if($('gsync'))$('gsync').textContent=t};
+  const name=load('student','');
+  if(!name){say('اكتب اسمك واضغط حفظ حتى توصل درجاتك للأونر.');return gradeQueue}
+  say('جاري الإرسال...');
+  return gradeQueue=gradeQueue.then(async()=>{
+    try{
+      const rows=Object.entries(load('grades',{})).flatMap(([subject,l])=>l.map(x=>({subject,kind:x.kind,got:x.got,total:x.of})));
+      const r=await net(db.rpc('grades_sync',{p_device:deviceId(),p_name:load('student',''),p_rows:rows}),8000);
+      if(r.error)throw r.error;
+      say('✅ محدثة عند الأونر.');
+    }catch(e){console.warn(e);say('⚠️ محفوظة بجهازك، وما وصلت للأونر بعد. تنرسل من تفتح هاي الصفحة والنت شغال.')}
+  });
+}
+function gradesPage(done){
+  if(!done(`<p><a class="mu" href="#home">→ رجوع</a></p><h2>📒 سجل درجاتي</h2><p class="mu">اسمك ودرجاتك يشوفهن بس إنت والأونر، وما يشوفهن باقي الطلاب.</p><form class="card" id="nf"><input id="gname" placeholder="اسمك الثلاثي" minlength="2" maxlength="60" required><button class="main">حفظ الاسم</button><p class="mu" id="gsync"></p></form><div id="gr"></div>`))return;
+  let editing=-1;
+  $('gname').value=load('student','');
+  $('nf').onsubmit=ev=>{ev.preventDefault();const n=$('gname').value.trim();if(n.length<2)return;save('student',n);sendGrades()};
+  sendGrades();
+  const draw=()=>{
+    const all=load('grades',{});
+    $('gr').innerHTML=S.map(s=>{
+      const list=all[s[0]]||[],got=list.reduce((a,x)=>a+x.got,0),of=list.reduce((a,x)=>a+x.of,0),open=gradeSub===s[0],e=open&&list[editing];
+      return `<div class="card tint" style="--c:${C[s[0]][0]}"><button class="opt" data-sub="${s[0]}" aria-expanded="${open}">${s[1]} <b>${s[2]}</b> <span class="mu">${list.length?`<bdi dir="ltr">${+got.toFixed(2)} / ${+of.toFixed(2)}</bdi> · ${Math.round(got/of*100)}%`:'بعد ماكو درجات'}</span></button>`+(open?
+        list.map((x,i)=>`<div class="row" style="align-items:center"><span style="flex:1">${esc(x.kind)}: <bdi dir="ltr">${x.got} / ${x.of}</bdi></span><button data-ed="${i}" aria-label="تعديل">✎</button><button data-rm="${i}" aria-label="مسح">🗑</button></div>`).join('')+
+        `<form id="gf"><select id="gk">${KINDS.map(k=>`<option ${e&&e.kind===k?'selected':''}>${k}</option>`).join('')}</select><input id="gg" type="number" step="any" min="0" inputmode="decimal" placeholder="درجتك" required value="${e?e.got:''}"><input id="go" type="number" step="any" min="0.1" inputmode="decimal" placeholder="من كم" required value="${e?e.of:''}"><button class="main">${e?'حفظ التعديل':'إضافة'}</button></form>`:'')+'</div>';
+    }).join('');
+    const put=list=>{all[gradeSub]=list;save('grades',all);editing=-1;draw();sendGrades()};
+    $('gr').querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{gradeSub=gradeSub===b.dataset.sub?'':b.dataset.sub;editing=-1;draw()});
+    $('gr').querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{editing=+b.dataset.ed;draw()});
+    $('gr').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{if(confirm('أمسح هاي الدرجة؟'))put(all[gradeSub].filter((_,i)=>i!==+b.dataset.rm))});
+    if($('gf'))$('gf').onsubmit=ev=>{
+      ev.preventDefault();
+      const x={kind:$('gk').value,got:+$('gg').value,of:+$('go').value};
+      if(!(x.of>0)||x.got<0||x.got>x.of){alert('تأكد من الدرجة: لازم تكون بين 0 و"من كم".');return}
+      const list=[...(all[gradeSub]||[])];if(editing>=0)list[editing]=x;else list.push(x);put(list);
+    };
+  };
+  draw();
+}
+// ---------- Saved exams ----------
+const clean=qs=>qs.map(({ok,pick,shown,mineText,...q})=>q);
+function keepExam(lecture,type,qs){
+  save('saved-exams',[{id:Date.now(),lecture,type,qs:clean(qs)},...load('saved-exams',[])].slice(0,20));
+}
+function drawSaved(list){
+  const box=$('saved');if(!box)return;
+  const items=load('saved-exams',[]);
+  box.innerHTML=items.length?'<h3>💾 امتحاناتي المحفوظة</h3><p class="mu">تعيدها بدون نت وبدون ما تصرف من حدك.</p>'+items.map(x=>`<div class="card item"><button class="opt" data-open="${x.id}" style="margin:0;flex:1"><b>${esc(list.find(l=>l.id===x.lecture)?.title||'محاضرة')}</b><span class="mu">${TYPES[x.type]} · ${x.qs.length} سؤال · ${date(x.id)}</span></button><button data-del="${x.id}" aria-label="مسح">🗑</button></div>`).join(''):'';
+  box.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{
+    const x=items.find(i=>i.id===+b.dataset.open);if(exam.busy)return;
+    exam.qs=clean(x.qs);exam.lecture=x.lecture;$('emsg').textContent='';drawExam();$('qs').scrollIntoView({behavior:'smooth'});
+  });
+  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('أمسح هذا الامتحان؟')){save('saved-exams',items.filter(i=>i.id!==+b.dataset.del));drawSaved(list)}});
+}
+// ---------- Terms found inside a lecture ----------
+async function lectureTerms(l){
+  const box=$('terms'),btn=$('tbtn');if(!box||!btn)return;
+  btn.disabled=true;box.innerHTML='<p class="mu">جاري قراءة المحاضرة...</p>';
+  try{
+    const pdf=await pdfLib();let text='';
+    for(const k of ['f','s']){
+      if(!(k==='f'?l.file_path:l.summary_path))continue;
+      const t=pdf.getDocument({data:new Uint8Array(await (await offFetchFile(l,k)).arrayBuffer())});
+      const d=await t.promise;
+      for(let i=1;i<=Math.min(d.numPages,80);i++)text+=' '+(await (await d.getPage(i)).getTextContent()).items.map(x=>x.str).join(' ');
+      await t.destroy();
+    }
+    const found=TERMS.filter(t=>t[3]===l.subject&&t[0].split(/\/|\(|\)/).map(x=>x.trim()).filter(x=>x.length>1).some(n=>new RegExp('(^|[^a-z])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'s?($|[^a-z])','i').test(text)));
+    if(!box.isConnected)return;
+    box.innerHTML=found.length?`<p class="mu">اضغط المصطلح حتى يطلع معناه:</p><div class="row">${found.map((t,i)=>`<button data-term="${i}" dir="ltr">${esc(t[0])}</button>`).join('')}</div><div id="tdef"></div>`:'<p class="mu">ما لگيت مصطلحات من القاموس بهاي المحاضرة (إذا الملف صور ما ينقرا).</p>';
+    box.querySelectorAll('[data-term]').forEach(b=>b.onclick=()=>{const t=found[b.dataset.term];$('tdef').innerHTML=`<div class="card pin"><p dir="ltr"><b>${esc(t[0])}</b></p><p><b>${esc(t[1])}</b></p><p class="mu">${esc(t[2])}</p></div>`});
+  }catch(e){console.warn(e);if(box.isConnected)box.innerHTML='<p class="mu">ما گدرت أقرا الملف. افتحه مرة والنت شغال وجرب.</p>'}
+  btn.disabled=false;
+}
+// ---------- Ready code examples ----------
+const EXAMPLES={
+  cpp:[
+    ['جمع عددين','#include <iostream>\nusing namespace std;\n\nint main() {\n    int a, b;\n    cin >> a >> b;   // اكتب عددين بمربع المدخلات\n    cout << "Sum = " << a + b << endl;\n}\n'],
+    ['زوجي أو فردي','#include <iostream>\nusing namespace std;\n\nint main() {\n    int n = 7;\n    if (n % 2 == 0) cout << n << " is even";\n    else cout << n << " is odd";\n}\n'],
+    ['جدول الضرب (for)','#include <iostream>\nusing namespace std;\n\nint main() {\n    int n = 5;\n    for (int i = 1; i <= 10; i++)\n        cout << n << " x " << i << " = " << n * i << endl;\n}\n'],
+    ['أكبر عنصر بالمصفوفة','#include <iostream>\nusing namespace std;\n\nint main() {\n    int a[] = {4, 19, 7, 2, 11};\n    int big = a[0];\n    for (int x : a)\n        if (x > big) big = x;\n    cout << "Max = " << big;\n}\n'],
+    ['المضروب (دالة)','#include <iostream>\nusing namespace std;\n\nlong long fact(int n) {\n    return n <= 1 ? 1 : n * fact(n - 1);\n}\n\nint main() {\n    cout << "5! = " << fact(5);\n}\n'],
+    ['تشفير قيصر','#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string s = "cyber";\n    int key = 3;\n    for (char &c : s)\n        if (c >= \'a\' && c <= \'z\') c = (c - \'a\' + key) % 26 + \'a\';\n    cout << s;\n}\n']
+  ],
+  py:[
+    ['جمع عددين','a = int(input())  # اكتب كل عدد بسطر بمربع المدخلات\nb = int(input())\nprint("Sum =", a + b)\n'],
+    ['زوجي أو فردي','n = 7\nprint(n, "is even" if n % 2 == 0 else "is odd")\n'],
+    ['جدول الضرب','n = 5\nfor i in range(1, 11):\n    print(f"{n} x {i} = {n * i}")\n'],
+    ['أكبر عنصر بالقائمة','a = [4, 19, 7, 2, 11]\nbig = a[0]\nfor x in a:\n    if x > big:\n        big = x\nprint("Max =", big)\n'],
+    ['المضروب (دالة)','def fact(n):\n    return 1 if n <= 1 else n * fact(n - 1)\n\nprint("5! =", fact(5))\n'],
+    ['تشفير قيصر','text = "cyber"\nkey = 3\nout = ""\nfor c in text:\n    out += chr((ord(c) - ord("a") + key) % 26 + ord("a"))\nprint(out)\n']
+  ]
+};
+// ---------- Install guide ----------
+const installGuide=()=>{
+  if(matchMedia('(display-mode:standalone)').matches||navigator.standalone||load('noinstall',false))return '';
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<section class="offline-box" id="install"><b>📲 ثبّت سايبر هَب كتطبيق</b><p>${ios?'1. افتح الموقع بـ Safari<br>2. اضغط زر المشاركة<br>3. اختار «Add to Home Screen» ثم «Add»':'1. افتح الموقع بـ Chrome<br>2. اضغط النقاط الثلاث ⋮<br>3. اختار «تثبيت التطبيق» أو «Add to Home screen»'}</p><button id="noinstall">فهمت، لا تعرضها</button></section>`;
+};
+async function pdfLib(){
+  if(!lib){const m=await import(PDF+'pdf.min.mjs');m.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await (await fetch(PDF+'pdf.worker.min.mjs')).text()],{type:'text/javascript'}));lib=m}
+  return lib;
+}
+
 // ---------- PDF viewer ----------
 const PDF='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/';
 let lib,doc,task,watcher,zoom=1,view=0,opened=false;
@@ -409,10 +560,13 @@ function closeViewer(){
   view++;$('viewer').hidden=true;document.body.style.overflow='';
   watcher?.disconnect();$('vpages').innerHTML='';task?.destroy();task=doc=null;
 }
+// pdf.js draws blank text on old iOS, so those devices get Safari's own PDF viewer
+const oldIOS=(()=>{const u=navigator.userAgent,m=u.match(/(?:iPhone|CPU) OS (\d+)_/)||(/Macintosh|iPad|iPhone/.test(u)&&u.match(/Version\/(\d+)[\d.]* .*Safari/));return !!m&&+m[1]<17&&('ontouchend' in document)})();
 async function openViewer(id,kind){
   closeViewer();const mine=view;
   $('viewer').hidden=false;document.body.style.overflow='hidden';zoom=1;
-  $('vtitle').textContent='';$('vdown').removeAttribute('href');
+  $('vtitle').textContent='';$('vdown').removeAttribute('href');$('vnative').hidden=true;
+  $('vin').hidden=$('vout').hidden=oldIOS;
   $('vclose').onclick=()=>{if(opened)history.back();else location.hash='l/'+id};
   $('vpages').innerHTML='<p id="vmsg">جاري فتح الملف...</p>';
   try{
@@ -423,7 +577,16 @@ async function openViewer(id,kind){
     const f=db.storage.from('files'),url=f.getPublicUrl(path).data.publicUrl;
     $('vtitle').textContent=l.title+(kind==='s'?' - الملخص':'');
     $('vdown').href=url;
-    if(!lib){lib=await import(PDF+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([await (await fetch(PDF+'pdf.worker.min.mjs')).text()],{type:'text/javascript'}))}
+    $('vnative').href=url;$('vnative').hidden=oldIOS;
+    if(oldIOS){
+      const saved=await net(offReadFile(id,kind),3000).catch(()=>null);
+      if(mine!==view)return;
+      const local=saved?.blob?URL.createObjectURL(saved.blob):'';
+      $('vpages').innerHTML=`<div id="vmsg"><p>📄 جهازك يفتح الملف بعارض الايفون.</p>${navigator.onLine?`<p><a class="btn main" href="${url}" target="_blank" rel="noopener">افتح الملف</a></p>`:''}${local?`<p><a class="btn" href="${local}">افتح النسخة المحفوظة</a></p>`:navigator.onLine?'':'<p>هذا الملف ما محفوظ على الجهاز.</p>'}</div>`;
+      if(!saved)offFetchFile(l,kind).catch(()=>{});
+      return;
+    }
+    await pdfLib();
     if(mine!==view)return;
     const blob=await offFetchFile(l,kind);
     if(mine!==view)return;
@@ -501,7 +664,7 @@ let tab='up',filter='',query='';
 
 async function admin(show){
   const lec=await get(db.from('lectures').select('*').order('position').order('id'));
-  const tabs=[['up','رفع'],['list','المحاضرات'],['exam','الامتحانات'],['info','معلومات']];
+  const tabs=[['up','رفع'],['list','المحاضرات'],['exam','الامتحانات'],['info','معلومات'],['grades','الدرجات']];
   if(!show(`<div class="row">${tabs.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'main':''}">${t[1]}</button>`).join('')}<button id="out">خروج</button></div><div id="panel"></div>`))return;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
   $('out').onclick=async()=>{await db.auth.signOut();render()};
@@ -509,7 +672,25 @@ async function admin(show){
   if(tab==='up')uploadTab(panel);
   else if(tab==='list')listTab(panel,lec);
   else if(tab==='exam')await examTab(panel);
+  else if(tab==='grades')await gradesTab(panel);
   else await infoTab(panel,lec);
+}
+
+async function gradesTab(panel){
+  let rows;
+  try{rows=await get(db.from('grades').select('*').order('name').order('row_id'))}
+  catch(e){panel.innerHTML=`<div class="card">ما گدرت أجيب الدرجات. تأكد إنك شغلت setup3.sql.<p class="mu" dir="ltr">${esc(e.message)}</p></div>`;return}
+  panel.innerHTML=`<h2>درجات الطلاب</h2><select id="gfs"><option value="">كل المواد</option>${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select><input id="gfq" type="search" placeholder="ابحث باسم الطالب..."><div id="gfl"></div>`;
+  const draw=()=>{
+    const sub=$('gfs').value,q=$('gfq').value.trim(),by=new Map();
+    for(const r of rows)if((!sub||r.subject===sub)&&r.name.includes(q)){if(!by.has(r.device))by.set(r.device,[]);by.get(r.device).push(r)}
+    $('gfl').innerHTML=`<p class="mu">${by.size} طالب</p>`+[...by].map(([d,l])=>`<div class="card"><div class="row" style="align-items:center"><b style="flex:1">${esc(l[0].name)}</b><button data-gd="${esc(d)}" aria-label="مسح">🗑</button></div>${l.map(r=>`<p>${S.find(x=>x[0]===r.subject)?.[2]||''} · ${esc(r.kind)}: <bdi dir="ltr">${+r.got} / ${+r.total}</bdi></p>`).join('')}</div>`).join('');
+    $('gfl').querySelectorAll('[data-gd]').forEach(b=>b.onclick=async()=>{
+      if(!confirm('أمسح درجات هذا الطالب من عندك؟'))return;
+      try{await get(db.from('grades').delete().eq('device',b.dataset.gd));rows=rows.filter(r=>r.device!==b.dataset.gd);draw()}catch(e){alert(e.message)}
+    });
+  };
+  $('gfs').onchange=$('gfq').oninput=draw;draw();
 }
 
 function uploadTab(panel){
@@ -676,13 +857,16 @@ async function runCpp(code,stdin){
 }
 function codePage(done){
   if(!done(`<div class="row"><button data-l="cpp" dir="ltr">C++</button><button data-l="py">Python</button></div>
+    <select id="ex" aria-label="أمثلة جاهزة"></select>
     <textarea id="code" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" style="min-height:220px;font-family:ui-monospace,monospace;font-size:16px"></textarea>
     <textarea id="stdin" dir="ltr" autocapitalize="off" autocorrect="off" placeholder="المدخلات (cin / input): كل قيمة بسطر" style="min-height:60px"></textarea>
     <div class="row"><button class="main" id="run">▶️ تشغيل</button><button id="stop" hidden>⏹️ إيقاف</button><button id="why" hidden>✨ اشرحلي الخطأ</button></div>
     <pre class="card text" dir="ltr" id="out" style="min-height:70px;font-size:13px"></pre>`))return;
   const box=$('code'),out=$('out');
   const pick=l=>{lang=l;save('lang',l);box.value=load('code-'+l,SAMPLE[l]);out.textContent='';$('why').hidden=true;
-    app.querySelectorAll('[data-l]').forEach(b=>b.className=b.dataset.l===l?'main':'')};
+    app.querySelectorAll('[data-l]').forEach(b=>b.className=b.dataset.l===l?'main':'');
+    $('ex').innerHTML='<option value="">📚 أمثلة جاهزة...</option>'+EXAMPLES[l].map((x,i)=>`<option value="${i}">${x[0]}</option>`).join('')};
+  $('ex').onchange=e=>{const x=EXAMPLES[lang][e.target.value];if(x&&confirm('أبدل الكود الحالي بالمثال؟')){box.value=x[1];box.oninput();out.textContent='';$('why').hidden=true}e.target.value=''};
   app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{running?.();pick(b.dataset.l)});
   // iPhone keyboards type curly quotes, which neither compiler accepts
   box.oninput=()=>{const at=box.selectionStart,v=box.value.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");if(v!==box.value){box.value=v;box.setSelectionRange(at,at)}save('code-'+lang,v)};
