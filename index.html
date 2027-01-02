@@ -104,6 +104,13 @@ nav a.on{background:linear-gradient(135deg,#ffffff40,#ffffff14);color:var(--ac);
 .banner{display:flex;align-items:center;gap:8px;padding:10px 14px}.banner a{flex:1}
 #credit{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;font-size:13px}#credit .btn{padding:4px 12px;font-size:12px}
 footer{margin-top:14px}
+.menu.files .card{padding:20px 8px;background:linear-gradient(160deg,var(--c,#ffffff22),transparent 85%),var(--glass)}
+.menu.files .card:only-child{grid-column:1/-1}
+.card.list{padding:4px 14px}.list>*{display:flex;align-items:center;gap:12px;width:100%;padding:14px 0;text-align:start;background:none;border:0;border-radius:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;font-size:15px;color:var(--tx)}
+.list>*+*{border-top:1px solid #ffffff1f}:root.light .list>*+*{border-top-color:#0000001a}
+.list i{font-style:normal;font-size:22px}.list b{flex:1;font-weight:500}.list span{color:var(--mu);font-size:20px}
+.wide{display:block;width:100%;padding:13px;margin-top:6px}
+.links{display:flex;justify-content:center;gap:26px;margin-top:10px;font-size:13px;color:var(--mu)}.links button{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;font-size:13px;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -241,7 +248,7 @@ async function render(){
       if(!done(`<div class="menu">${[['week','🗓️','الجدول'],['grades','📒','درجاتي'],['cards','🃏','البطاقات'],['dict','📖','القاموس']].map(m=>`<a class="card" href="#${m[0]}"><i>${m[1]}</i>${m[2]}</a>`).join('')}</div>
         <a id="insta" class="card" href="https://www.instagram.com/cybervibes.stage1/" target="_blank" rel="noopener"><span class="ico">📸</span><b>حساب القسم على الانستغرام</b><span class="mu">أخبارنا وأجواءنا وكل جديد، تابعونا 💜</span><bdi dir="ltr">@cybervibes.stage1</bdi></a>
         ${installGuide()}<section class="offline-box card"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p></section>
-        <a class="card item" href="#admin"><span class="ico">🔐</span><b>دخول الأونر</b></a><p class="mu" style="text-align:center">الإصدار v3.0</p>`))return;
+        <a class="card item" href="#admin"><span class="ico">🔐</span><b>دخول الأونر</b></a><p class="mu" style="text-align:center">الإصدار v3.1</p>`))return;
       autoSync(list);
     }else if(page==='week'){
       weekPage(done);
@@ -255,12 +262,22 @@ async function render(){
       theme(l.subject);
       recent=[l.id,...recent.filter(x=>x!==l.id)].slice(0,3);save('recent',recent);
       if(!load('seen-'+l.id,false)){save('seen-'+l.id,true);db.rpc('add_view',{lid:l.id}).then(()=>{},()=>{})}
-      const file=(path,k,label)=>path?`<a class="card item" href="#v/${l.id}/${k}"><span class="ico">${k==='f'?'📄':'📝'}</span><b>${label}</b></a>`:'';
-      done(`<p><a class="mu" href="#s/${esc(l.subject)}">→ رجوع</a></p><h2>${esc(l.title)}</h2>
-        ${(file(l.file_path,'f','الملف الأصلي')+file(l.summary_path,'s','ملخص المادة مترجم'))||'<p class="mu">ماكو ملف لهاي المحاضرة.</p>'}
+      const file=(path,k,icon,label)=>path?`<a class="card" href="#v/${l.id}/${k}"><i>${icon}</i>${label}</a>`:'';
+      const files=file(l.file_path,'f','📄','الملف الأصلي')+file(l.summary_path,'s','📝','الملخص المترجم');
+      const sub=S.find(x=>x[0]===l.subject);
+      done(`<p><a class="mu" href="#s/${esc(l.subject)}">→ رجوع</a></p><h2>${esc(l.title)}</h2><p class="mu">${sub?sub[1]+' '+sub[2]+' · ':''}${date(l.created_at)}</p>
+        <h3>الملفات</h3>${files?`<div class="menu files" style="--c:${C[l.subject]?.[0]}">${files}</div>`:'<p class="mu">ماكو ملف لهاي المحاضرة.</p>'}
         ${l.summary?`<div class="card text">${esc(l.summary)}</div>`:''}
-        <div class="row"><a class="btn main" href="#ai/${l.id}">✨ اسأل عن هالمحاضرة</a><a class="btn" href="#exam/${l.id}">📝 امتحني</a><a class="btn" href="#cards/${l.id}">🃏 بطاقات</a></div>
-        <div class="row"><button id="read"></button><button id="share">🔗 مشاركة</button><a class="btn" target="_blank" rel="noopener" href="https://t.me/xxh9md?text=${encodeURIComponent('أكو خطأ بمحاضرة: '+l.title+'\n'+location.href+'\nالخطأ: ')}">🐞 بلّغ عن خطأ</a></div><button id="tbtn">📖 مصطلحات المحاضرة</button><div id="terms"></div>`);
+        <h3>ادرس المحاضرة</h3>
+        <div class="card list">
+          <a href="#ai/${l.id}"><i>✨</i><b>اسأل الذكاء الاصطناعي</b><span>‹</span></a>
+          <a href="#exam/${l.id}"><i>📝</i><b>امتحني</b><span>‹</span></a>
+          <a href="#cards/${l.id}"><i>🃏</i><b>بطاقات المراجعة</b><span>‹</span></a>
+          <button id="tbtn"><i>📖</i><b>مصطلحات المحاضرة</b><span>‹</span></button>
+        </div>
+        <div id="terms"></div>
+        <button id="read" class="wide"></button>
+        <p class="links"><button id="share">🔗 مشاركة</button><a target="_blank" rel="noopener" href="https://t.me/xxh9md?text=${encodeURIComponent('أكو خطأ بمحاضرة: '+l.title+'\n'+location.href+'\nالخطأ: ')}">🐞 بلّغ عن خطأ</a></p>`);
       $('tbtn').onclick=()=>lectureTerms(l);
       const label=()=>$('read').textContent=read.includes(l.id)?'✅ قرأتها':'علّمها مقروءة';
       label();
