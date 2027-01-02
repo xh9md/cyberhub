@@ -6,7 +6,7 @@
 <title>سايبر هَب</title>
 <link rel="apple-touch-icon" href="/cyberhub/icon.png.JPG">
 <link rel="manifest" href="/cyberhub/manifest.webmanifest">
-<meta name="theme-color" content="#080a1a">
+<meta name="theme-color" content="#0a1226">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
@@ -111,6 +111,44 @@ footer{margin-top:14px}
 .list i{font-style:normal;font-size:22px}.list b{flex:1;font-weight:500}.list span{color:var(--mu);font-size:20px}
 .wide{display:block;width:100%;padding:13px;margin-top:6px}
 .links{display:flex;justify-content:center;gap:26px;margin-top:10px;font-size:13px;color:var(--mu)}.links button{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;font-size:13px;color:var(--mu)}
+/* v3.2: one calm navy/blue palette; subject colour only marks the icon */
+:root{--bg:#0a1226;--tx:#eef3ff;--mu:#a9b8d8;--ac:#6aa9ff;--on:#06152e;--glow:#1f4fa8}
+:root.light{--bg:#edf2fb;--tx:#10213f;--mu:#4c5f85;--ac:#1e5fd0;--on:#ffffff;--glow:#8fb8ff}
+.blob.a{opacity:.6}.blob.b{background:#1c3f86;opacity:.55}.blob.c{display:none}
+:root.light .blob.b{background:#a9c7ff}
+button.main,.btn.main{background:var(--ac);color:var(--on)}
+.tint,:root.light .tint,.menu.files .card{background:linear-gradient(160deg,var(--shine) -75%,transparent 38%,transparent 72%,#ffffff12),var(--glass)}
+.tint .ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:46px;height:46px;border-radius:14px;background:var(--c);box-shadow:inset 0 1px 0 #ffffff40}
+.grid .tint .ico{width:54px;height:54px}
+#insta{background:linear-gradient(160deg,#2a66c8,#1b3f7e)}
+/* v3.3: softer edge glow, more movement */
+.blob.a{opacity:.28;filter:blur(80px)}.blob.b{opacity:.2;filter:blur(80px)}
+:root.light .blob.a{opacity:.3}:root.light .blob.b{opacity:.22}
+@media (prefers-reduced-motion:no-preference){
+.enter>*{animation:rise .55s cubic-bezier(.2,.9,.3,1.2) both}
+.enter .grid>*,.enter .menu>*,.enter .list>*{animation:pop .5s cubic-bezier(.2,.9,.3,1.35) both}
+.enter .grid>:nth-child(2),.enter .menu>:nth-child(2),.enter .list>:nth-child(2){animation-delay:.08s}
+.enter .grid>:nth-child(3),.enter .menu>:nth-child(3),.enter .list>:nth-child(3){animation-delay:.16s}
+.enter .grid>:nth-child(4),.enter .menu>:nth-child(4),.enter .list>:nth-child(4){animation-delay:.24s}
+.enter .grid>:nth-child(5){animation-delay:.32s}.enter .grid>:nth-child(6){animation-delay:.4s}
+.tint .ico,.menu i{animation:bob 3.2s ease-in-out infinite}
+.grid>:nth-child(even) .ico,.menu>:nth-child(even) i{animation-delay:-1.6s}
+.card,button,.btn,nav a{transition:transform .25s cubic-bezier(.2,.9,.3,1.5),background .3s}
+a.card:active,button:active,.btn:active{transform:scale(.94)}
+.list>*:active{transform:translateX(-6px)}
+nav a.on i{display:block;animation:jump .55s cubic-bezier(.2,.9,.3,1.5)}
+.brand{display:inline-block;animation:rise .7s both}
+header .brand span{animation:breathe 3.5s ease-in-out infinite}
+.grid .tile{position:relative;overflow:hidden}
+.grid .tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,#ffffff1c 50%,transparent 65%);transform:translateX(-120%);animation:sheen 6s ease-in-out infinite}
+.prog i{transition:width .8s ease}
+}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes jump{40%{transform:translateY(-6px) scale(1.2)}}
+@keyframes breathe{50%{opacity:.7}}
+@keyframes sheen{0%,60%{transform:translateX(-120%)}90%,100%{transform:translateX(120%)}}
 </style>
 </head>
 <body>
@@ -192,11 +230,7 @@ const db=supabase.createClient(URL_,KEY);
 const S=[["math","📐","الرياضيات"],["en","🔤","اللغة الإنكليزية"],["prog","💻","البرمجة المهيكلة"],["cyber","🔐","أساسيات الأمن السيبراني"],["circ","⚡","الدوائر الكهربائية"],["comp","🖥️","مهارات الحاسوب"]];
 const app=document.getElementById('app');
 const C={math:['#8b6dff70','#b9a8ff'],en:['#ff5f9e66','#ff9cc4'],prog:['#14c8a866','#63e6cf'],cyber:['#2f8cff70','#7cc4ff'],circ:['#ffb02e66','#ffd06b'],comp:['#55d15a5c','#9be88f']};
-function theme(k){
-  const st=document.documentElement.style;
-  if(C[k]){st.setProperty('--glow',C[k][0]);st.setProperty('--ac',C[k][1])}
-  else['--glow','--ac','--line'].forEach(v=>st.removeProperty(v));
-}
+function theme(){}
 function animate(){app.classList.remove('enter');void app.offsetWidth;app.classList.add('enter')}
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -248,7 +282,7 @@ async function render(){
       if(!done(`<div class="menu">${[['week','🗓️','الجدول'],['grades','📒','درجاتي'],['cards','🃏','البطاقات'],['dict','📖','القاموس']].map(m=>`<a class="card" href="#${m[0]}"><i>${m[1]}</i>${m[2]}</a>`).join('')}</div>
         <a id="insta" class="card" href="https://www.instagram.com/cybervibes.stage1/" target="_blank" rel="noopener"><span class="ico">📸</span><b>حساب القسم على الانستغرام</b><span class="mu">أخبارنا وأجواءنا وكل جديد، تابعونا 💜</span><bdi dir="ltr">@cybervibes.stage1</bdi></a>
         ${installGuide()}<section class="offline-box card"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p></section>
-        <a class="card item" href="#admin"><span class="ico">🔐</span><b>دخول الأونر</b></a><p class="mu" style="text-align:center">الإصدار v3.1</p>`))return;
+        <a class="card item" href="#admin"><span class="ico">🔐</span><b>دخول الأونر</b></a><p class="mu" style="text-align:center">الإصدار v3.3</p>`))return;
       autoSync(list);
     }else if(page==='week'){
       weekPage(done);
