@@ -149,6 +149,7 @@ header .brand span{animation:breathe 3.5s ease-in-out infinite}
 @keyframes jump{40%{transform:translateY(-6px) scale(1.2)}}
 @keyframes breathe{50%{opacity:.7}}
 @keyframes sheen{0%,60%{transform:translateX(-120%)}90%,100%{transform:translateX(120%)}}
+summary{cursor:pointer}details p{margin-top:10px}
 </style>
 </head>
 <body>
@@ -260,7 +261,7 @@ async function render(){
   closeViewer();
   const mine=++turn;
   const home=!page||page==='home';
-  const nav=['exam','code','ai'].includes(page)?page:['more','week','grades','cards','dict','admin'].includes(page)?'more':'home';
+  const nav=['exam','code','ai'].includes(page)?page:['more','week','grades','cards','dict','admin','night','progress','bank'].includes(page)?'more':'home';
   for(const n of ['home','exam','code','ai','more'])$('n-'+n).className=nav===n?'on':'';
   $('credit').hidden=!home;
   if(page!=='l')theme(page==='s'?arg:'');
@@ -279,11 +280,21 @@ async function render(){
       page==='exam'?examPage(done,list,+arg||0,mine):cardsPage(done,list,+arg||0);
     }else if(page==='more'){
       const list=await live();
-      if(!done(`<div class="menu">${[['week','🗓️','الجدول'],['grades','📒','درجاتي'],['cards','🃏','البطاقات'],['dict','📖','القاموس']].map(m=>`<a class="card" href="#${m[0]}"><i>${m[1]}</i>${m[2]}</a>`).join('')}</div>
+      if(!done(`<div class="menu">${[['night','🌙','ليلة الامتحان'],['progress','📊','الإنجاز'],['bank','🏦','بنك الأسئلة'],['week','🗓️','الجدول'],['grades','📒','درجاتي'],['cards','🃏','البطاقات'],['dict','📖','القاموس']].map(m=>`<a class="card" href="#${m[0]}"><i>${m[1]}</i>${m[2]}</a>`).join('')}</div>
         <a id="insta" class="card" href="https://www.instagram.com/cybervibes.stage1/" target="_blank" rel="noopener"><span class="ico">📸</span><b>حساب القسم على الانستغرام</b><span class="mu">أخبارنا وأجواءنا وكل جديد، تابعونا 💜</span><bdi dir="ltr">@cybervibes.stage1</bdi></a>
         ${installGuide()}<section class="offline-box card"><b>📚 الحفظ بدون إنترنت</b><p class="offline-status" id="offstatus">المحاضرات تنحفظ وحدها من تفتح الموقع والنت شغال.</p></section>
-        <a class="card item" href="#admin"><span class="ico">🔐</span><b>دخول الأونر</b></a><p class="mu" style="text-align:center">الإصدار v3.3</p>`))return;
+        <div class="card"><b>🔠 حجم الخط</b><div class="row">${SIZES.map(x=>`<button data-size="${x[1]}" class="${load('size',1)===x[1]?'main':''}">${x[0]}</button>`).join('')}</div></div>
+        <a class="card item" href="#admin"><span class="ico">🔐</span><b>دخول الأونر</b></a><p class="mu" style="text-align:center">الإصدار v4.0</p>`))return;
       autoSync(list);
+      app.querySelectorAll('[data-size]').forEach(b=>b.onclick=()=>{save('size',+b.dataset.size);applySize();app.querySelectorAll('[data-size]').forEach(x=>x.className=x===b?'main':'')});
+    }else if(page==='night'||page==='progress'){
+      const list=await live();
+      if(mine!==turn)return;
+      (page==='night'?nightPage:progressPage)(done,list);
+    }else if(page==='bank'){
+      await bankPage(done,mine);
+    }else if(page==='challenge'){
+      await challengePage(done,arg,mine);
     }else if(page==='week'){
       weekPage(done);
     }else if(page==='grades'){
@@ -310,9 +321,11 @@ async function render(){
           <button id="tbtn"><i>📖</i><b>مصطلحات المحاضرة</b><span>‹</span></button>
         </div>
         <div id="terms"></div>
+        <h3>🗒️ ملاحظاتي</h3><textarea id="note" placeholder="تنحفظ بجهازك بس، محد يشوفها" dir="auto"></textarea>
         <button id="read" class="wide"></button>
         <p class="links"><button id="share">🔗 مشاركة</button><a target="_blank" rel="noopener" href="https://t.me/xxh9md?text=${encodeURIComponent('أكو خطأ بمحاضرة: '+l.title+'\n'+location.href+'\nالخطأ: ')}">🐞 بلّغ عن خطأ</a></p>`);
       $('tbtn').onclick=()=>lectureTerms(l);
+      $('note').value=load('note-'+l.id,'');$('note').oninput=e=>save('note-'+l.id,e.target.value);
       const label=()=>$('read').textContent=read.includes(l.id)?'✅ قرأتها':'علّمها مقروءة';
       label();
       $('read').onclick=()=>{read=read.includes(l.id)?read.filter(x=>x!==l.id):[...read,l.id];save('read',read);label()};
@@ -424,6 +437,8 @@ function drawExam(){
     else body=`<textarea data-t="${i}" placeholder="اكتب جوابك (اختياري)" dir="auto">${esc(x.mineText||'')}</textarea>`+(x.shown?`<div class="text good opt" dir="auto">${esc(x.answer)}</div>${locked?'':`<div class="row"><button data-q="${i}" data-self="1">جوابي صح</button><button data-q="${i}" data-self="0">جوابي غلط</button></div>`}`:`<button data-q="${i}" data-show="1">أظهر الجواب النموذجي</button>`);
     return `<div class="card"><p class="mu">سؤال ${i+1}</p><p class="text" dir="auto"><b>${esc(x.q)}</b></p>${body}${locked?`<p>${x.ok?'✅ صح':'❌ غلط'}</p>${x.why?`<p class="mu text" dir="auto">${esc(x.why)}</p>`:''}`:''}</div>`;
   }).join('')+(answered===qs.length?`<div class="card pin"><b>درجتك: ${right} من ${qs.length}</b>${wrong?`<div class="row"><button class="main" id="retry">راجع أخطائي (${wrong})</button></div>`:'<p>عاشت ايدك 🎉</p>'}</div>`:`<p class="mu">جاوبت ${answered} من ${qs.length}</p>`);
+  if(qs.some(x=>x.type!=='qa'))box.insertAdjacentHTML('beforeend','<div class="card"><button class="wide" id="chbtn">⚔️ تحدّى أصدقاءك بهذا الامتحان</button><p class="mu" id="chmsg"></p></div>');
+  if($('chbtn'))$('chbtn').onclick=shareChallenge;
   box.querySelectorAll('[data-t]').forEach(t=>t.oninput=()=>qs[t.dataset.t].mineText=t.value);
   box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{
     const x=qs[b.dataset.q];
@@ -657,6 +672,7 @@ function closeViewer(){
 // pdf.js draws blank text on old iOS, so those devices get Safari's own PDF viewer
 const oldIOS=(()=>{const u=navigator.userAgent,m=u.match(/(?:iPhone|CPU) OS (\d+)_/)||(/Macintosh|iPad|iPhone/.test(u)&&u.match(/Version\/(\d+)[\d.]* .*Safari/));return !!m&&+m[1]<17&&('ontouchend' in document)})();
 async function openViewer(id,kind){
+  vid='';
   closeViewer();const mine=view;
   $('viewer').hidden=false;document.body.style.overflow='hidden';zoom=1;
   $('vtitle').textContent='';$('vdown').removeAttribute('href');$('vnative').hidden=true;
@@ -681,6 +697,7 @@ async function openViewer(id,kind){
       return;
     }
     await pdfLib();
+    vid=id+'-'+kind;
     if(mine!==view)return;
     const blob=await offFetchFile(l,kind);
     if(mine!==view)return;
@@ -709,6 +726,7 @@ async function layout(){
     el.style.width=width+'px';el.style.height=width*v.height/v.width+'px';
     box.append(el);watcher.observe(el);
   }
+  restorePage();
 }
 async function draw(el,width,mine){
   try{
@@ -758,7 +776,7 @@ let tab='up',filter='',query='';
 
 async function admin(show){
   const lec=await get(db.from('lectures').select('*').order('position').order('id'));
-  const tabs=[['up','رفع'],['list','المحاضرات'],['exam','الامتحانات'],['info','معلومات'],['grades','الدرجات']];
+  const tabs=[['up','رفع'],['list','المحاضرات'],['exam','الامتحانات'],['info','معلومات'],['grades','الدرجات'],['bank','الأسئلة']];
   if(!show(`<div class="row">${tabs.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'main':''}">${t[1]}</button>`).join('')}<button id="out">خروج</button></div><div id="panel"></div>`))return;
   app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
   $('out').onclick=async()=>{await db.auth.signOut();render()};
@@ -767,6 +785,7 @@ async function admin(show){
   else if(tab==='list')listTab(panel,lec);
   else if(tab==='exam')await examTab(panel);
   else if(tab==='grades')await gradesTab(panel);
+  else if(tab==='bank')await bankTab(panel);
   else await infoTab(panel,lec);
 }
 
@@ -1021,6 +1040,132 @@ function aiPage(done,list,id){
   $('new').onclick=()=>{chat=[];draw()};
   $('al').onchange=e=>{chatFor=+e.target.value;chat=[];draw()};
   if(asked){chatFor=0;chat=[];$('as').value='';fill();draw();const q=asked;asked=null;ask(q)}
+}
+
+// ---------- v4: exam night, progress, question bank, challenges ----------
+const backMore='<p><a class="mu" href="#more">→ رجوع</a></p>';
+function nightPage(done,list){
+  if(!done(`${backMore}<h2>🌙 ليلة الامتحان</h2><p class="mu">اختار المادة ويطلعلك كلشي تحتاجه بمكان واحد.</p><select id="ns"><option value="">اختار المادة</option>${S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('')}</select><div id="nb"></div>`))return;
+  const draw=()=>{
+    const sub=$('ns').value,own=list.filter(l=>l.subject===sub).sort((a,b)=>a.position-b.position||a.id-b.id);
+    if(!sub){$('nb').innerHTML='';return}
+    if(!own.length){$('nb').innerHTML='<p class="mu">بعد ماكو محاضرات بهاي المادة.</p>';return}
+    const cards=own.flatMap(l=>load('cards-'+l.id,[]));
+    $('nb').innerHTML=`<h3>1. راجع الملخصات</h3>${own.map(l=>`<div class="card"><b>${esc(l.title)}</b><div class="row">${l.summary_path?`<a class="btn main" href="#v/${l.id}/s">📝 الملخص</a>`:''}${l.file_path?`<a class="btn" href="#v/${l.id}/f">📄 الأصلي</a>`:''}</div></div>`).join('')}
+      <h3>2. البطاقات</h3><div id="nc">${cards.length?'':'<p class="mu">بعد ما ولّدت بطاقات لهاي المادة. ادخل على المحاضرة وولّدها.</p>'}</div>
+      <h3>3. امتحن نفسك</h3>${own.map(l=>`<a class="card item" href="#exam/${l.id}"><b>📝 ${esc(l.title)}</b></a>`).join('')}`;
+    // v/ routes normally go back to the lecture page
+    if(cards.length){
+      const deck=cards.map(c=>[Math.random(),c]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);let i=0,back=false;
+      const show=()=>{
+        $('nc').innerHTML=`<button class="card flip" id="card" dir="auto"><span class="mu">${back?'التعريف':'المصطلح'} · ${i+1}/${deck.length}</span><b>${esc(back?deck[i].def:deck[i].term)}</b><span class="mu">اضغط حتى تقلبها</span></button><button class="wide" id="next">التالية</button>`;
+        $('card').onclick=()=>{back=!back;show()};$('next').onclick=()=>{i=(i+1)%deck.length;back=false;show()};
+      };
+      show();
+    }
+  };
+  $('ns').value=load('night','');$('ns').onchange=()=>{save('night',$('ns').value);draw()};draw();
+}
+function progressPage(done,list){
+  const bar=(label,n,of)=>`<div class="card"><b>${label}</b><p class="mu">${of?`قرأت ${n} من ${of} · ${Math.round(n/of*100)}%`:'بعد ماكو محاضرات'}</p><div class="prog"><i style="width:${of?n/of*100:0}%"></i></div></div>`;
+  const count=l=>[l.filter(x=>read.includes(x.id)).length,l.length];
+  done(`${backMore}<h2>📊 إنجاز الفصل</h2>${bar('🎓 كل المواد',...count(list))}${S.map(s=>bar(s[1]+' '+s[2],...count(list.filter(l=>l.subject===s[0])))).join('')}<p class="mu">تنحسب من المحاضرات اللي علّمتها "مقروءة".</p>`);
+}
+let bankSub='';
+async function bankPage(done,mine){
+  let rows=load('bank',[]);
+  if(navigator.onLine){const r=await net(db.from('questions').select('id,subject,question,answer').eq('approved',true).order('id',{ascending:false}).limit(500),4000).catch(()=>({}));if(r.data){rows=r.data;save('bank',rows)}}
+  if(mine!==turn)return;
+  const opts=S.map(x=>`<option value="${x[0]}">${x[2]}</option>`).join('');
+  if(!done(`${backMore}<h2>🏦 بنك أسئلة الدفعة</h2><select id="bs"><option value="">كل المواد</option>${opts}</select><div id="bl"></div>
+    <h3>➕ اقترح سؤال</h3><form class="card" id="bf"><select id="bfs" required><option value="">المادة</option>${opts}</select><textarea id="bq" placeholder="السؤال" minlength="5" maxlength="500" required></textarea><textarea id="ba" placeholder="الجواب" maxlength="500" required></textarea><button class="main">إرسال للأونر</button><p class="mu" id="bm">ينشر للكل بعد موافقة الأونر. لا تكتب اسمك أو معلومات شخصية.</p></form>`))return;
+  const draw=()=>{
+    const list=rows.filter(r=>!bankSub||r.subject===bankSub);
+    $('bl').innerHTML=list.map(r=>`<details class="card"><summary dir="auto">${esc(r.question)}<br><span class="mu">${S.find(x=>x[0]===r.subject)?.[2]||''}</span></summary><p class="text" dir="auto">${esc(r.answer)}</p></details>`).join('')||'<p class="mu">بعد ماكو أسئلة. كن أول واحد يضيف!</p>';
+  };
+  $('bs').value=bankSub;$('bs').onchange=()=>{bankSub=$('bs').value;draw()};draw();
+  $('bf').onsubmit=async e=>{
+    e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('bm').textContent='جاري الإرسال...';
+    try{
+      const r=await net(db.rpc('question_add',{p_device:deviceId(),p_subject:$('bfs').value,p_question:$('bq').value,p_answer:$('ba').value}),8000);
+      if(r.error)throw r.error;
+      $('bq').value=$('ba').value='';$('bm').textContent='✅ وصل للأونر، شكراً إلك.';
+    }catch(err){$('bm').textContent=/too many/.test(err.message)?'عندك أسئلة هواي تنتظر الموافقة.':'ما انرسل، تأكد من النت وجرب مرة ثانية.'}
+    b.disabled=false;
+  };
+}
+async function bankTab(panel){
+  let rows;
+  try{rows=await get(db.from('questions').select('*').order('approved').order('id',{ascending:false}))}
+  catch(e){panel.innerHTML=`<div class="card">ما گدرت أجيب الأسئلة. تأكد إنك شغلت setup4.sql.<p class="mu" dir="ltr">${esc(e.message)}</p></div>`;return}
+  const draw=()=>{
+    panel.innerHTML=`<h2>أسئلة الطلاب</h2><p class="mu">${rows.filter(r=>!r.approved).length} تنتظر موافقتك</p>`+rows.map(r=>`<div class="card ${r.approved?'':'pin'}"><p class="mu">${S.find(x=>x[0]===r.subject)?.[2]||''} · ${r.approved?'منشور':'ينتظر'}</p><p class="text" dir="auto"><b>${esc(r.question)}</b></p><p class="text" dir="auto">${esc(r.answer)}</p><div class="row">${r.approved?'':`<button class="main" data-ok="${r.id}">موافقة</button>`}<button data-no="${r.id}">🗑 مسح</button></div></div>`).join('');
+    panel.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{try{await get(db.from('questions').update({approved:true}).eq('id',+b.dataset.ok));rows.find(r=>r.id===+b.dataset.ok).approved=true;draw()}catch(e){alert(e.message)}});
+    panel.querySelectorAll('[data-no]').forEach(b=>b.onclick=async()=>{if(!confirm('أمسح السؤال؟'))return;try{await get(db.from('questions').delete().eq('id',+b.dataset.no));rows=rows.filter(r=>r.id!==+b.dataset.no);draw()}catch(e){alert(e.message)}});
+  };
+  draw();
+}
+// ---------- friend challenges (tf and mcq only, so scoring is automatic) ----------
+async function shareChallenge(){
+  const qs=clean(exam.qs).filter(q=>q.type!=='qa'),msg=$('chmsg');
+  if(!qs.length){msg.textContent='التحدي يحتاج أسئلة صح وخطأ أو اختيارات.';return}
+  msg.textContent='جاري تجهيز الرابط...';
+  try{
+    const r=await net(db.rpc('challenge_create',{p_lecture:exam.lecture,p_qs:qs}),8000);
+    if(r.error||!r.data)throw r.error||new Error();
+    const url=location.origin+location.pathname+'#challenge/'+r.data;
+    msg.innerHTML=`<a href="#challenge/${esc(r.data)}">افتح التحدي وحل إنت أول</a><br><button id="chshare">🔗 دز الرابط لأصدقائك</button>`;
+    $('chshare').onclick=async()=>{try{if(navigator.share)await navigator.share({title:'تحدي سايبر هَب',url});else{await navigator.clipboard.writeText(url);alert('انتسخ الرابط')}}catch{}};
+  }catch(e){console.warn(e);msg.textContent='ما گدرت أسوي الرابط، تأكد من النت.'}
+}
+async function challengePage(done,id,mine){
+  const fetchIt=()=>net(db.rpc('challenge_get',{p_id:id}),8000).catch(()=>({}));
+  const r=await fetchIt();
+  if(mine!==turn)return;
+  if(!r.data){done('<h2>⚔️ التحدي</h2><div class="card">ما لگيت هذا التحدي. يمكن انتهت مدته (30 يوم) أو النت مقطوع.</div>');return}
+  const qs=r.data.qs.filter(q=>validQ(q)&&q.type!=='qa').map(q=>({...q})),played='played-'+id;
+  if(!done(`<h2>⚔️ تحدي الأصدقاء</h2><form class="card" id="cn"><input id="cname" placeholder="اسمك (يشوفه كل من عنده الرابط)" minlength="2" maxlength="40" required><button class="main">ابدأ</button></form><div id="cq"></div><div id="cb"></div>`))return;
+  const board=scores=>{$('cb').innerHTML='<h3>🏆 الترتيب</h3>'+(scores.map((s,i)=>`<div class="card item"><b style="flex:1">${i+1}. ${esc(s.name)}</b><bdi dir="ltr">${+s.score} / ${+s.total}</bdi></div>`).join('')||'<p class="mu">بعد محد حل.</p>')};
+  board(r.data.scores);
+  if(load(played,false)){$('cn').hidden=true;$('cq').innerHTML='<p class="mu">إنت حليت هذا التحدي. الترتيب جوه.</p>';return}
+  const draw=()=>{
+    const left=qs.filter(x=>x.pick===undefined).length;
+    $('cq').innerHTML=qs.map((x,i)=>{
+      const opts=x.type==='tf'?[['✔️ صح',true],['✖️ خطأ',false]]:x.options.map((o,k)=>[o,k]);
+      return `<div class="card"><p class="text" dir="auto"><b>${i+1}. ${esc(x.q)}</b></p>${opts.map(([label,v])=>`<button class="opt ${x.pick===v?'main':''}" data-q="${i}" data-v="${v}" dir="auto">${esc(label)}</button>`).join('')}</div>`;
+    }).join('')+`<button class="main wide" id="cs" ${left?'disabled':''}>${left?`باقي ${left} سؤال`:'سلّم إجاباتي'}</button><p class="mu" id="cm"></p>`;
+    $('cq').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const x=qs[b.dataset.q];x.pick=x.type==='tf'?b.dataset.v==='true':+b.dataset.v;draw()});
+    $('cs').onclick=async()=>{
+      $('cs').disabled=true;
+      const score=qs.filter(x=>x.pick===x.answer).length;
+      const s=await net(db.rpc('challenge_score',{p_id:id,p_device:deviceId(),p_name:load('chname',''),p_score:score}),8000).catch(e=>({error:e}));
+      if(s.error){$('cm').textContent='ما انرسلت النتيجة، جرب مرة ثانية.';$('cs').disabled=false;return}
+      save(played,true);
+      $('cq').innerHTML=`<div class="card pin"><b>درجتك: ${score} من ${qs.length}</b></div>`;
+      const again=await fetchIt();if(again.data&&$('cb'))board(again.data.scores);
+    };
+  };
+  $('cname').value=load('chname','');
+  $('cn').onsubmit=e=>{e.preventDefault();const n=$('cname').value.trim();if(n.length<2)return;save('chname',n);$('cn').hidden=true;draw()};
+}
+// ---------- text size ----------
+const SIZES=[['صغير',.9],['عادي',1],['كبير',1.15],['أكبر',1.3]];
+const applySize=()=>{app.style.zoom=load('size',1)};
+applySize();
+// ---------- PDF: remember the last page ----------
+let vid='',restoring=false;
+$('vpages').addEventListener('scroll',()=>{
+  const box=$('vpages');if(!doc||restoring||!vid)return;
+  const top=box.getBoundingClientRect().top;
+  const page=[...box.querySelectorAll('.pg')].find(p=>p.getBoundingClientRect().bottom>top+60);
+  if(page)save('page-'+vid,+page.dataset.n);
+},{passive:true});
+function restorePage(){
+  const box=$('vpages'),el=box.querySelector(`.pg[data-n="${load('page-'+vid,1)}"]`);
+  if(!el||el.dataset.n==='1')return;
+  restoring=true;
+  box.scrollTop+=el.getBoundingClientRect().top-box.getBoundingClientRect().top-4;
+  setTimeout(()=>restoring=false,300);
 }
 
 addEventListener('hashchange',e=>{
